@@ -23,6 +23,8 @@ services:
       - PYTHONUNBUFFERED=1
       - TZ=${TZ:-UTC}
       - CATALOG_S3_ENDPOINT=http://minio:9000
+      - CATALOG_RAW_V2_PREFIX=raw/v2
+      - CATALOG_DATA_TYPES=trade,orderbook,orderbook_deltas
     command: ["build-closed-days"]
     depends_on:
       - minio
