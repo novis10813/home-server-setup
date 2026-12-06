@@ -25,7 +25,9 @@
 
 ## JetStream 與單機模式
 
-- **JetStream** 存於 `store_dir: /data`（即 `${DATADIR}/nats`），並設定記憶體／檔案上限（見 `nats-server.conf`）。
+- **JetStream** 存於 `store_dir: /data`（即 `${DATADIR}/nats`），設定 `max_mem: 1Gb` 與 `max_file: 25Gb`（見 `nats-server.conf`）。
+- **`CRYPTO_MARKET_DATA` Stream**：由 `market-data-recorder` 啟動時冪等建立，捕獲 `crypto.trades.updated`、`crypto.orderbook.updated`、`crypto.fundingrate.updated`，啟用 `S2` 壓縮、保留上限 **24 小時 / 20 GiB**（`discard: old`），並以 3 個 durable pull consumers（`recorder_trades`、`recorder_orderbook`、`recorder_funding`）消費。Dashboard 端維持 Core NATS 即時訂閱。
+- 檢查線上 JetStream stream 與 consumer lag：`docker exec nats wget -qO- 'http://127.0.0.1:8222/jsz?streams=true&consumers=true'`。
 - 目前為 **單機 JetStream**：設定中 **勿**加入 `cluster {}`；未設定 `cluster.routes` 時啟用 cluster 會導致 JetStream 無法啟動。若未來要多節點叢集，需另行設定 cluster 與 routes。
 
 ## 環境變數

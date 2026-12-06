@@ -54,3 +54,11 @@ scrape_configs:
       - targets: ['crypto-relay:9090']
         labels:
           instance: 'crypto-relay'
+
+  # Market data recorder - JetStream consumer lag and writer metrics
+  - job_name: 'market-data-recorder'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['market-data-recorder:8080']
+        labels:
+          instance: 'market-data-recorder'
