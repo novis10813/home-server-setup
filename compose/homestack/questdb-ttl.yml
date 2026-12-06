@@ -1,0 +1,29 @@
+# questdb-ttl — Independent QuestDB time-based TTL partition pruner
+# 部署：由 cron 每日觸發，取代舊 market-data-archiver 的 prune 職責
+
+services:
+  questdb-ttl:
+    image: python:3.13-alpine
+    container_name: questdb-ttl
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - homestack
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ${DOCKERDIR}/appdata/questdb-ttl/prune_questdb.py:/app/prune_questdb.py:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=${TZ:-UTC}
+      - QUESTDB_HOST=questdb
+      - QUESTDB_REST_PORT=9000
+      - QUESTDB_RETENTION_DAYS=7
+      - QUESTDB_TTL_TABLES=orderbook,trades
+    command: ["python", "/app/prune_questdb.py"]
+    depends_on:
+      - questdb
+
+networks:
+  homestack:
+    external: true

@@ -62,3 +62,11 @@ scrape_configs:
       - targets: ['market-data-recorder:8080']
         labels:
           instance: 'market-data-recorder'
+
+  # Market data lake writer - JetStream cold Parquet v2 writer metrics
+  - job_name: 'market-data-lake-writer'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['market-data-lake-writer:8080']
+        labels:
+          instance: 'market-data-lake-writer'

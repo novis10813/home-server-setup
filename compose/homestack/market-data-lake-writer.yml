@@ -1,0 +1,40 @@
+# market-data-lake-writer — NATS JetStream to MinIO raw Parquet v2 cold writer
+# Source: /mnt/raid1/novis/home-stack/market-data-lake-writer
+# 部署：從 /opt/docker/ 執行，勿直接 -f 本檔（DOCKERDIR 不會被載入）
+#   docker compose -f docker-compose-homestack.yml up -d --build market-data-lake-writer
+
+services:
+  market-data-lake-writer:
+    container_name: market-data-lake-writer
+    build:
+      context: /mnt/raid1/novis/home-stack/market-data-lake-writer
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - t3_proxy      # NATS (nats:4222); Prometheus (market-data-lake-writer:8080)
+      - homestack     # MinIO (minio:9000)
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+    env_file:
+      - path: ${DOCKERDIR}/secrets/market-data-lake-writer.env
+        required: false
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TZ=${TZ:-UTC}
+      - LAKE_NATS_URL=nats://nats:4222
+      - LAKE_S3_ENDPOINT=http://minio:9000
+      - LAKE_S3_BUCKET=market-data
+      - LAKE_S3_PREFIX=raw/v2
+      - LAKE_ADMIN_HOST=0.0.0.0
+      - LAKE_ADMIN_PORT=8080
+    depends_on:
+      - nats
+      - minio
+
+networks:
+  t3_proxy:
+    external: true
+  homestack:
+    external: true

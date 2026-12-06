@@ -4,5 +4,8 @@
 # 每日 09:00 Asia/Taipei 啟動 Nautilus catalog builder（UTC 日結束後 1 小時）
 0 9 * * * wget --post-data="" -qO- http://socket-proxy:2375/containers/nautilus-catalog-builder/start
 
+# QuestDB 7 天 TTL 清理（待 Slice C 完成並停用 market-data-archiver 後取消註解）
+# 0 4 * * * wget --post-data="" -qO- http://socket-proxy:2375/containers/questdb-ttl/start
+
 # 每日 03:30 Asia/Taipei 備份 Immich 到 Google Drive（Immich 於 02:00 產生資料庫備份）
 30 3 * * * wget --post-data="" -qO- http://socket-proxy:2375/containers/restic-backup/start
