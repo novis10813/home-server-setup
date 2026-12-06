@@ -31,6 +31,8 @@ services:
     build:
       context: /mnt/raid1/novis/home-stack/financial-dashboard/api
       dockerfile: Dockerfile
+      additional_contexts:
+        homemq-ts: /mnt/raid1/novis/home-stack/homeMQ-ts
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

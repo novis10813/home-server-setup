@@ -21,6 +21,7 @@ services:
     environment:
       - TZ=${TZ:-UTC}
       - CRYPTO_RELAY_NATS__URL=nats://nats:4222
+      - CRYPTO_RELAY_NATS__POLICY_KV_BUCKET=RECORDING_POLICIES
     depends_on:
       - nats
     healthcheck:
