@@ -31,7 +31,7 @@ def parse_config() -> tuple[str, int, int, list[str], bool]:
     return host, port, retention_days, tables, dry_run
 
 
-def questdb_exec(base_url: str, sql: str, timeout: float = 30.0) -> dict:
+def questdb_exec(base_url: str, sql: str, timeout: float = 120.0) -> dict:
     query = urllib.parse.urlencode({"query": sql})
     url = f"{base_url}/exec?{query}"
     with urllib.request.urlopen(url, timeout=timeout) as resp:
@@ -83,7 +83,7 @@ def main() -> int:
     for table in tables:
         sql = (
             f"SELECT name, maxTimestamp FROM table_partitions('{table}') "
-            "WHERE isActive = false ORDER BY minTimestamp ASC"
+            "WHERE active = false ORDER BY minTimestamp ASC"
         )
         data = questdb_exec(base_url, sql)
         rows = data.get("dataset", [])

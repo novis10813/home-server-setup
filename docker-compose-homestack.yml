@@ -19,7 +19,7 @@ include:
   - compose/homestack/financial-dashboard.yml
   - compose/homestack/questdb.yml
   - compose/homestack/market-data-recorder.yml
-  - compose/homestack/market-data-archiver.yml
+  # - compose/homestack/market-data-archiver.yml  # 已退役：由 market-data-lake-writer + questdb-ttl 取代
   - compose/homestack/market-data-lake-writer.yml
   - compose/homestack/questdb-ttl.yml
   - compose/homestack/nautilus-catalog-builder.yml
