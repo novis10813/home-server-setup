@@ -7,9 +7,10 @@ groups:
       ### Traefik 服務狀態
       - alert: TraefikDown
         expr: up{job="traefik"} == 0
-        for: 1m
+        for: 2m
         labels:
           severity: critical
+          category: availability
         annotations:
           summary: "Traefik is down"
           description: "Traefik reverse proxy is not responding. All services may be inaccessible."
@@ -73,6 +74,7 @@ groups:
         for: 1h
         labels:
           severity: warning
+          category: tls
         annotations:
           summary: "TLS certificate expiring soon"
           description: "TLS certificate for {{ $labels.cn }} expires in {{ printf \"%.0f\" $value }} days."
@@ -82,6 +84,7 @@ groups:
         for: 1h
         labels:
           severity: critical
+          category: tls
         annotations:
           summary: "TLS certificate expiring very soon"
           description: "TLS certificate for {{ $labels.cn }} expires in {{ printf \"%.0f\" $value }} days!"
@@ -89,9 +92,10 @@ groups:
       ### 後端健康檢查
       - alert: TraefikServiceDown
         expr: traefik_service_server_up == 0
-        for: 1m
+        for: 2m
         labels:
           severity: critical
+          category: availability
         annotations:
           summary: "Traefik backend {{ $labels.service }} is down"
           description: "Backend server for {{ $labels.service }} is not responding."

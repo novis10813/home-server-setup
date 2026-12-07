@@ -1,0 +1,57 @@
+# Home Stack Market Data Pipeline Alert Rules
+# 交易資料管線症狀告警（冷/熱路徑不健康、JetStream 積壓、掉資料）
+
+groups:
+  - name: homestack-alerts
+    rules:
+      ### Cold Path: market-data-lake-writer (NATS JetStream -> MinIO Parquet v2)
+      - alert: LakeWriterUnhealthy
+        expr: lake_writer_healthy == 0
+        for: 5m
+        labels:
+          severity: critical
+          category: homestack
+        annotations:
+          summary: "market-data-lake-writer is unhealthy"
+          description: "Cold-path Parquet v2 writer has been degraded/unhealthy for 5m. Check logs via: docker logs market-data-lake-writer"
+
+      - alert: LakeWriterConsumerLagCritical
+        expr: lake_writer_jetstream_consumer_pending > 100000
+        for: 10m
+        labels:
+          severity: critical
+          category: homestack
+        annotations:
+          summary: "Lake writer JetStream lag high ({{ $labels.consumer }})"
+          description: "Consumer {{ $labels.consumer }} on {{ $labels.stream }} has {{ printf \"%.0f\" $value }} pending messages for >10m."
+
+      ### Hot Path: market-data-recorder (NATS JetStream -> QuestDB)
+      - alert: RecorderUnhealthy
+        expr: recorder_writer_healthy == 0
+        for: 5m
+        labels:
+          severity: critical
+          category: homestack
+        annotations:
+          summary: "market-data-recorder is unhealthy"
+          description: "Hot-path QuestDB recorder has been degraded/unhealthy for 5m. Check logs via: docker logs market-data-recorder"
+
+      - alert: RecorderConsumerLagCritical
+        expr: recorder_jetstream_consumer_pending > 100000
+        for: 10m
+        labels:
+          severity: critical
+          category: homestack
+        annotations:
+          summary: "Recorder JetStream lag high ({{ $labels.consumer }})"
+          description: "Consumer {{ $labels.consumer }} on {{ $labels.stream }} has {{ printf \"%.0f\" $value }} pending messages for >10m."
+
+      - alert: RecorderDroppingRows
+        expr: increase(recorder_writer_dropped_rows_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          category: homestack
+        annotations:
+          summary: "market-data-recorder is dropping rows"
+          description: "Recorder dropped {{ printf \"%.0f\" $value }} row(s) in the last 15 minutes."

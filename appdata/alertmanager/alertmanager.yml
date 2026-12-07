@@ -17,25 +17,27 @@ route:
   group_interval: 5m
   # 已發送告警的重複發送間隔
   repeat_interval: 4h
-  # 預設接收者
-  receiver: 'telegram-only'
+  # 預設靜音（僅明確路由為 critical 的告警推 Telegram）
+  receiver: 'null'
 
   # 子路由規則
   routes:
-    # 嚴重告警 - 縮短重複間隔
-    - match:
-        severity: critical
-      receiver: 'telegram-only'
-      repeat_interval: 1h
-      continue: false
-
-    # 一般告警
-    - match:
-        severity: warning
+    # 嚴重告警 - 推送 Telegram（4 小時重複一次，避免夜間轟炸）
+    - matchers:
+        - severity="critical"
       receiver: 'telegram-only'
       repeat_interval: 4h
+      continue: false
+
+    # 一般告警 - 靜音，保留在 Prometheus / Grafana 看板巡檢
+    - matchers:
+        - severity="warning"
+      receiver: 'null'
 
 receivers:
+  # 靜音接收者（供 warning 等看板級告警使用）
+  - name: 'null'
+
   # Telegram + Discord 雙重通知
   - name: 'telegram-discord'
     telegram_configs:
@@ -92,16 +94,16 @@ receivers:
 
 # 抑制規則 - 避免告警風暴
 inhibit_rules:
-  # Critical 告警會抑制同一 alertname/instance 的 warning
-  - source_match:
-      severity: 'critical'
-    target_match:
-      severity: 'warning'
-    equal: ['alertname', 'instance']
+  # 同主機同類別的 critical 會抑制 warning（例如 CriticalMemoryUsage 抑制 HighMemoryUsage）
+  - source_matchers:
+      - severity="critical"
+    target_matchers:
+      - severity="warning"
+    equal: ['category', 'instance']
 
   # 主機掛掉時，抑制該主機的所有其他告警
-  - source_match:
-      alertname: 'InstanceDown'
-    target_match_re:
-      alertname: '.+'
+  - source_matchers:
+      - alertname="InstanceDown"
+    target_matchers:
+      - alertname=~".+"
     equal: ['instance']

@@ -9,6 +9,7 @@ groups:
         for: 1m
         labels:
           severity: critical
+          category: backup
         annotations:
           summary: "Restic backup failed: {{ $labels.job }}"
           description: "Backup job '{{ $labels.job }}' exited with failure. Check logs via: docker logs restic-backup"
@@ -17,7 +18,8 @@ groups:
         expr: (time() - restic_backup_last_success_timestamp_seconds) > 26 * 3600
         for: 5m
         labels:
-          severity: warning
+          severity: critical
+          category: backup
         annotations:
           summary: "Restic backup stale: {{ $labels.job }}"
           description: "Backup job '{{ $labels.job }}' has not succeeded for {{ humanizeDuration $value }}."
