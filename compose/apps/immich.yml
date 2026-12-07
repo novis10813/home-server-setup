@@ -19,6 +19,11 @@ services:
     networks:
       - default
       - t3_proxy
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - "44"
+      - "110"
     volumes:
       - ${DATADIR}/immich/library:/usr/src/app/upload
       - /etc/localtime:/etc/localtime:ro
