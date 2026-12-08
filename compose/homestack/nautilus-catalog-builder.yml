@@ -10,6 +10,13 @@ services:
       context: /mnt/raid1/novis/home-stack/nautilus-catalog-builder
       dockerfile: Dockerfile
     restart: "no"
+    # 實測峰值約 1.2 GiB。上限 3g 且不用 swap（memswap_limit = memory），
+    # 失控時由容器被 OOM kill，避免拖垮主機（swap thrash）。
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+    memswap_limit: 3g
     security_opt:
       - no-new-privileges:true
     networks:
