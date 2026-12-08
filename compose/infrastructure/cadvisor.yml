@@ -29,8 +29,10 @@ services:
     environment:
       - TZ=${TZ:-UTC}
     command:
-      - --housekeeping_interval=30s
+      - --housekeeping_interval=60s  # 需與 prometheus.yml 的 cadvisor scrape_interval 一致
       - --docker_only=true  # 僅收集 Docker 容器指標
-      - --disable_metrics=percpu,sched,tcp,udp,disk,diskIO,hugetlb,referenced_memory,cpu_topology,resctrl
+      - --store_container_labels=false  # 只保留 id / name / image 標籤
+      # 此清單會覆蓋 cAdvisor 預設停用清單，預設停用的項目也必須列出。保留 cpu、memory、network、oom_event
+      - --disable_metrics=advtcp,app,cpuLoad,cpu_topology,cpuset,disk,diskIO,hugetlb,memory_numa,percpu,perf_event,pressure,process,referenced_memory,resctrl,sched,tcp,udp
     # 不對外暴露，僅供 Prometheus 內部抓取
     # Port: 8080 (container internal)
