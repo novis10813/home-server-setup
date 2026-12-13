@@ -68,11 +68,26 @@ Browser ────HTTPS + OAuth ────────▶ Traefik (`websecur
 
 | Channel | 類型 | 上游 | 狀態 |
 |---------|------|------|------|
-| `cliproxyapi` | OpenAI | `http://cli-proxy-api:8317` | 待 PR3 填寫 |
+| `cliproxyapi` | OpenAI（type 1） | `http://cli-proxy-api:8317` | 已建立（id 1），group `default` |
 | `strata` | OpenAI | `http://192.168.0.160:11433` | 待 PR4 填寫 |
 | `asr` | — | AI Server ASR | 待 AI Server 部署 ASR 後（PR7）填寫 |
 
 Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到這張表。
+
+### `cliproxyapi`
+
+- Key：`secrets/cli-proxy-api-config.yaml` 中 `api-keys` 以 `newapi-` 開頭的那一把。這把 key 只給 new-api 使用。
+- 模型：在 UI 用「抓取模型」從 cliproxyapi 取得，再移除 `qwen4-35b-a3b`。`qwen4-35b-a3b` 由 `strata` channel 提供。如果兩個 channel 列出同一個模型，new-api 會在兩者間分流。
+- cliproxyapi 新增帳號或模型後，要在這個 channel 重新抓取模型，new-api 才會列出新模型。
+
+## 系統設定
+
+| 設定 | 值 | 原因 |
+|------|----|------|
+| 自用模式（`SelfUseModeEnabled`） | 開啟 | 沒有設定價格的模型也可以呼叫 |
+| `global.thinking_model_blacklist` | `["re:.*"]` | new-api 預設把模型名稱結尾的 `-low`、`-medium`、`-high` 轉成 reasoning effort 並刪掉後綴，`claude-sonnet-5-5-low` 會變成 `claude-sonnet-5-5`，cliproxyapi 回 `unknown provider`。cliproxyapi 自己處理這些後綴 |
+
+`global.thinking_model_blacklist` 在 UI 的「系統設定」中設定。
 
 ## 常用指令
 
