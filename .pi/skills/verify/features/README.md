@@ -44,6 +44,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [CLIProxyAPI](./cliproxyapi.md) covers `/v1/models`, chat completions on a cloud model and on the local Strata model, streaming, and errors.
 - [new-api](./new-api.md) covers the `llm.<domain>` gateway: `/v1` token auth, models, chat completions, streaming, Anthropic `/v1/messages`, and the OAuth-protected UI.
 - [Internal DNS](./internal-dns.md) covers Pi-hole wildcard answers, upstream resolution, ad blocking, and tailscale-dns answers.
+- [ASR service](./asr.md) covers the `desktop` (`192.168.0.160:8000`) SenseVoiceSmall transcription API, optional `ChineseErrorCorrector4-4B` correction, OpenCC `s2twp` conversion, and per-stage pipeline logs.
 
 ## Not yet mapped
 

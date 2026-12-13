@@ -1,14 +1,17 @@
 ---
 name: verify
 description: >
-  Read-only verification of the live home server gateway in /opt/docker: Traefik
-  routes and middleware chains (OAuth / no-auth), CLIProxyAPI /v1/models and chat
-  completions (cloud models and the local model on AI Server 192.168.0.160), the
-  new-api gateway at llm.<domain> (/v1/models, chat, streaming, /v1/messages), and
-  Pi-hole / tailscale-dns internal DNS. Use after changing Traefik labels or rules,
-  cliproxyapi config, Pi-hole DNS settings, or whenever asked to prove a route,
-  chain, DNS answer, or LLM endpoint works. Drives the real services with curl,
-  dig, docker compose config/ps/logs, the Traefik API, and Prometheus queries.
+  Read-only verification of the live home server gateway in /opt/docker and the
+  LAN ASR service on desktop (192.168.0.160:8000): Traefik routes and middleware
+  chains (OAuth / no-auth), CLIProxyAPI /v1/models and chat completions (cloud
+  models and the local model on AI Server 192.168.0.160), the new-api gateway at
+  llm.<domain> (/v1/models, chat, streaming, /v1/messages), Pi-hole /
+  tailscale-dns internal DNS, and the SenseVoiceSmall + ChineseErrorCorrector4 +
+  OpenCC ASR API. Use after changing Traefik labels or rules, cliproxyapi
+  config, Pi-hole DNS settings, ASR/corrector/OpenCC config, or whenever asked
+  to prove a route, chain, DNS answer, LLM endpoint, or ASR pipeline works.
+  Drives the real services with curl, dig, docker compose config/ps/logs, the
+  Traefik API, and Prometheus queries.
 ---
 
 # verify：唯讀驅動正在運行的 home server
@@ -21,6 +24,7 @@ description: >
 
 - `curl` 經 Traefik 內網 HTTPS 路由（`websecure-internal` 443）、外網入口 444 的負向測試、Traefik API `127.0.0.1:${TRAEFIK_PORT}/api`。
 - `POST /v1/chat/completions` 到 cliproxy，以及 `POST /v1/chat/completions`、`POST /v1/messages` 到 new-api（使用者已同意，屬正常 API 使用）。
+- `GET /health`、`/v1/models` 與 `POST /v1/audio/transcriptions`、`/v1/correct` 到 `desktop` ASR 服務（`http://192.168.0.160:8000`），以及 `ssh desktop docker logs funasr-api` 唯讀查詢。
 - `dig` 對 `127.0.0.1`、`${LAN_IP}`、`${TAILSCALE_DNS_IP}`。
 - `docker compose ... config --quiet` / `ps` / `logs`、`docker inspect`。
 - Prometheus HTTP API 的 `/api/v1/query`。
@@ -75,6 +79,10 @@ $S doctor             # 全部 OK 才 exit 0
 | `strata` | 直接查 AI Server `192.168.0.160:11433/v1/models`，區分上游故障與 proxy 故障 |
 | `prom '<promql>'` | Prometheus instant query |
 | `compose` | 相關服務 `docker compose ps` |
+| `asr-health` | `desktop` ASR 服務 `/health` 與 `/v1/models`（SenseVoice、corrector、OpenCC 狀態） |
+| `asr-transcribe [wav] [--correct] [--verbose]` | `POST /v1/audio/transcriptions`（預設下載 FunASR 樣本音檔到 `$VERIFY_RUN`） |
+| `asr-correct <text>` | `POST /v1/correct` 直接測試簡體糾錯模型 |
+| `asr-logs [lines]` | 透過 `ssh desktop` 唯讀檢查 `funasr-api` 的 `[asr]`/`[correct]`/`[opencc]` 分層 log |
 
 `<host>` 可寫子網域標籤（`cliproxy`）、`@`（apex）或完整 FQDN。網域、LAN IP、Tailscale IP、Traefik port 由 `.env` 讀取（不 source）。
 
