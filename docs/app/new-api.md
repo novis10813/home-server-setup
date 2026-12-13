@@ -69,7 +69,7 @@ Browser ────HTTPS + OAuth ────────▶ Traefik (`websecur
 | Channel | 類型 | 上游 | 狀態 |
 |---------|------|------|------|
 | `cliproxyapi` | OpenAI（type 1） | `http://cli-proxy-api:8317` | 已建立（id 1），group `default` |
-| `strata` | OpenAI | `http://192.168.0.160:11433` | 待 PR4 填寫 |
+| `strata` | OpenAI（type 1） | `http://192.168.0.160:11433` | 已建立（id 2），group `default` |
 | `asr` | — | AI Server ASR | 待 AI Server 部署 ASR 後（PR7）填寫 |
 
 Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到這張表。
@@ -79,6 +79,13 @@ Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到�
 - Key：`secrets/cli-proxy-api-config.yaml` 中 `api-keys` 以 `newapi-` 開頭的那一把。這把 key 只給 new-api 使用。
 - 模型：在 UI 用「抓取模型」從 cliproxyapi 取得，再移除 `qwen4-35b-a3b`。`qwen4-35b-a3b` 由 `strata` channel 提供。如果兩個 channel 列出同一個模型，new-api 會在兩者間分流。
 - cliproxyapi 新增帳號或模型後，要在這個 channel 重新抓取模型，new-api 才會列出新模型。
+
+### `strata`
+
+- Key：Strata 的 API key，與 `secrets/cli-proxy-api-config.yaml` 的 `openai-compatibility` 區塊相同。
+- 模型：`qwen4-35b-a3b`。`model_mapping` 為 `{"qwen4-35b-a3b": "qwen4-35b-a3b-ud-q4_k_xl"}`，用戶端沿用原本的模型名稱。
+- Strata 不看請求中的模型名稱，一律用目前載入的模型回答。2026-12-13 載入的是 `qwen4-35b-a3b-gsq-rco-iq3_xxs`，回應的 `model` 欄位也是這個名稱。經 cliproxyapi 呼叫時結果相同。
+- 請求不經過 cliproxyapi。
 
 ## 系統設定
 

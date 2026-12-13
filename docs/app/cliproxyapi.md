@@ -25,7 +25,7 @@ API Client ─HTTPS + OAuth + Bearer key─▶ Traefik (`websecure-internal`)
 | LLM（Strata） | 運行中 | `http://192.168.0.160:11433/v1`（OpenAI 相容，需 API key） | 由 `secrets/cli-proxy-api-config.yaml` 的 `openai-compatibility` 區塊接入，模型 `qwen4-35b-a3b-ud-q4_k_xl` 對外別名為 `qwen4-35b-a3b` |
 | ASR | 尚未部署 | — | — |
 
-用戶端只呼叫 CLIProxyAPI，以別名 `qwen4-35b-a3b` 指定模型，不直接連 AI Server。Strata 的 API key 只存在 CLIProxyAPI 設定 secret 中。
+new-api 的 `strata` channel 直接連 AI Server，不經過 CLIProxyAPI，見 [new-api](new-api.md)。這裡的 `openai-compatibility` 區塊只給尚未遷移到 new-api 的用戶端使用，用戶端遷移完成後會移除。移除前，Strata 的 API key 同時存在 CLIProxyAPI 設定 secret 與 new-api 的資料庫。
 
 ## 初次部署
 
