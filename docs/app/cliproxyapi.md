@@ -59,6 +59,15 @@ curl https://cliproxy.${DOMAINNAME_1}/v1/models \
   -H "Authorization: Bearer <cli-proxy-api-key>"
 ```
 
+`api-keys` 目前有兩把：
+
+| Key | 使用者 |
+|-----|--------|
+| 第一把 | 尚未遷移到 new-api 的用戶端，經 `https://cliproxy.${DOMAINNAME_1}` 呼叫 |
+| 以 `newapi-` 開頭的那把 | new-api 的 `cliproxyapi` channel，經 Docker 網路 `http://cli-proxy-api:8317` 呼叫 |
+
+用戶端遷移到 new-api 後，第一把 key 會移除，見 [new-api gateway 計畫](../plans/2026-12-13-new-api-gateway.md)。修改 `api-keys` 後要執行 `docker compose -f docker-compose-app.yml up -d --force-recreate cli-proxy-api` 才會生效。
+
 API client 不需通過 Traefik OAuth，只需使用 CLIProxyAPI Bearer token 驗證。API router 仍限於內網 HTTPS 入口，並保留 Traefik 限流與安全標頭；不要直接發布 `8317` 到主機。
 
 ## 管理頁
