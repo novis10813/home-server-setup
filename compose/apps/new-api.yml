@@ -1,0 +1,62 @@
+# new-api - LLM gateway (OpenAI / Claude / Gemini compatible)
+# https://github.com/QuantumNous/new-api
+# 計畫：docs/plans/2026-12-13-new-api-gateway.md
+# 資料庫用 SQLite（/data/one-api.db），不設定 SQL_DSN 與 REDIS_CONN_STRING。
+
+services:
+  ###########################################################################
+  # new-api
+  ###########################################################################
+  new-api:
+    container_name: new-api
+    image: calciumion/new-api:${NEW_API_VERSION:-v1.0.0-rc.52}
+    command: --log-dir /app/logs
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - t3_proxy
+    volumes:
+      - ${DATADIR}/new-api/data:/data
+      - ${DATADIR}/new-api/logs:/app/logs
+      - /etc/localtime:/etc/localtime:ro
+    env_file:
+      - ${DOCKERDIR}/secrets/new-api.env
+    environment:
+      - TZ=${TZ}
+      - TRUSTED_PROXIES=192.168.90.254
+      - SESSION_COOKIE_SECURE=true
+      - SESSION_COOKIE_TRUSTED_URL=https://llm.${DOMAINNAME_1}
+      - ERROR_LOG_ENABLED=true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:3000/api/status | grep -o '\"success\":\\s*true' || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"
+    labels:
+      - "traefik.enable=true"
+      ## API router：/v1 不經 OAuth，由 new-api token 驗證；不可加 buffering middleware（會破壞 SSE streaming）
+      - "traefik.http.routers.new-api-rtr.entrypoints=websecure-internal"
+      - "traefik.http.routers.new-api-rtr.rule=Host(`llm.${DOMAINNAME_1}`) && PathPrefix(`/v1`)"
+      - "traefik.http.routers.new-api-rtr.priority=100"
+      - "traefik.http.routers.new-api-rtr.middlewares=chain-no-auth@file"
+      - "traefik.http.routers.new-api-rtr.service=new-api-svc"
+      ## 管理 UI router：Traefik OAuth，之後再用 new-api root 帳號登入
+      - "traefik.http.routers.new-api-ui-rtr.entrypoints=websecure-internal"
+      - "traefik.http.routers.new-api-ui-rtr.rule=Host(`llm.${DOMAINNAME_1}`)"
+      - "traefik.http.routers.new-api-ui-rtr.priority=10"
+      - "traefik.http.routers.new-api-ui-rtr.middlewares=chain-oauth@file"
+      - "traefik.http.routers.new-api-ui-rtr.service=new-api-svc"
+      ## Service
+      - "traefik.http.services.new-api-svc.loadbalancer.server.port=3000"
+
+networks:
+  t3_proxy:
+    external: true
