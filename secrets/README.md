@@ -65,4 +65,4 @@ echo "SESSION_SECRET=$(openssl rand -hex 32)" > secrets/new-api.env
 chmod 600 secrets/new-api.env
 ```
 
-new-api 的 root 密碼（副本在 `new-api-root-password`）、用戶端 token 與 channel 的上游 key 都存在 `${DATADIR}/new-api/data/` 的 SQLite 檔內，不在這個 secret 中。
+new-api 的 root 密碼雜湊（明文副本在 `new-api-root-password`）、用戶端 token 與 channel 的上游 key 都存在 `${DATADIR}/new-api/data/` 的 SQLite 檔內，不在這個 secret 中。
