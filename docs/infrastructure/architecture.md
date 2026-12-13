@@ -2,7 +2,7 @@
 
 ## 專案概述
 
-**Home Server Docker 服務** — 以 Docker Compose 管理的基礎設施配置庫，用於部署與管理 Home Server 網關及相關服務。架構與命名參考 [SimpleHomelab/Docker-Traefik](https://github.com/SimpleHomelab/Docker-Traefik)；因目前僅有一台主機，改為依**服務類型**劃分 Compose，每份 Compose 對應一類職責。
+**Home Server Docker 服務** — 以 Docker Compose 管理的基礎設施配置庫，用於部署與管理 Home Server 網關及相關服務。架構與命名參考 [SimpleHomelab/Docker-Traefik](https://github.com/SimpleHomelab/Docker-Traefik)；本專案只管理一台 Docker 主機，因此依**服務類型**劃分 Compose，每份 Compose 對應一類職責。另一台 AI Server（`192.168.0.160`）提供本地 LLM，不由本專案部署，經 [CLIProxyAPI](../app/cliproxyapi.md) 接入。
 
 ---
 

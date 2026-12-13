@@ -8,12 +8,24 @@
 API Client ─HTTPS + OAuth + Bearer key─▶ Traefik (`websecure-internal`)
                                          └▶ cli-proxy-api (port 8317)
                                               ├─ auths: ${DATADIR}/cli-proxy-api/auths
-                                              └─ logs:  ${DATADIR}/cli-proxy-api/logs
+                                              ├─ logs:  ${DATADIR}/cli-proxy-api/logs
+                                              └─ openai-compatibility ─LAN HTTP─▶ AI Server 192.168.0.160:11433（Strata）
 ```
 
 | 容器 | Host | 網路 | 直接對外埠 |
 |------|------|------|------------|
 | `cli-proxy-api` | `cliproxy.${DOMAINNAME_1}`（API）<br>`cliproxyapi.${DOMAINNAME_1}`（管理頁） | `t3_proxy` | 無 |
+
+## 上游：AI Server 本地 LLM
+
+另一台主機 `192.168.0.160`（AI Server）專門提供本地模型服務，不在本專案的 Docker Compose 管理範圍內。
+
+| 服務 | 狀態 | 端點 | 接入方式 |
+|------|------|------|----------|
+| LLM（Strata） | 運行中 | `http://192.168.0.160:11433/v1`（OpenAI 相容，需 API key） | 由 `secrets/cli-proxy-api-config.yaml` 的 `openai-compatibility` 區塊接入，模型 `qwen4-35b-a3b-ud-q4_k_xl` 對外別名為 `qwen4-35b-a3b` |
+| ASR | 尚未部署 | — | — |
+
+用戶端只呼叫 CLIProxyAPI，以別名 `qwen4-35b-a3b` 指定模型，不直接連 AI Server。Strata 的 API key 只存在 CLIProxyAPI 設定 secret 中。
 
 ## 初次部署
 

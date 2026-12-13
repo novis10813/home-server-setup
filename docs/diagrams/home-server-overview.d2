@@ -97,6 +97,9 @@ host: Home Server Docker Host {
       class: service
       icon: https://cdn.jsdelivr.net/npm/simple-icons@15/icons/searxng.svg
     }
+    cliproxy: CLIProxyAPI {
+      class: service
+    }
   }
 
   media: Media {
@@ -179,6 +182,18 @@ host: Home Server Docker Host {
   }
 }
 
+aihost: "AI Server\n192.168.0.160" {
+  class: zone
+
+  llm: "LLM (Strata)\nOpenAI-compatible :11433" {
+    class: service
+  }
+  asr: "ASR (planned)" {
+    class: service
+    style.stroke-dash: 4
+  }
+}
+
 t3: "t3_proxy\n192.168.90.0/24" {
   class: network
 }
@@ -223,3 +238,5 @@ host.monitoring.loki -> host.monitoring.loki: ingest
 host.homestack.market -> host.homestack.nats: streams
 host.homestack.market -> host.homestack.questdb: time-series data
 host.homestack.dashboard -> host.homestack.questdb: queries
+
+host.apps.cliproxy -> aihost.llm: LAN HTTP /v1
