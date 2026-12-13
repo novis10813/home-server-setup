@@ -6,7 +6,7 @@
 
 - cliproxyapi：提供訂閱帳號的雲端模型（OpenAI、Claude、Gemini）。
 - AI Server（`192.168.0.160:11433`）的本地 LLM：new-api 直接連線，不再經過 cliproxyapi。
-- AI Server 的 ASR：尚未部署。本計畫先保留接入步驟，等 ASR 上線後執行。
+- AI Server 的 ASR：已部署，由 PR7 接入 new-api。
 
 最後 cliproxyapi 不再有對用戶端開放的 API 路由，只剩 new-api 從 Docker 網路內部呼叫它。
 
@@ -26,7 +26,7 @@
 
 ```
 PR1 ─▶ PR2 ─▶ PR3 ─▶ PR4 ─▶ PR5 ─▶ PR6
-            └─────────────────────────▶ PR7（等 ASR 部署）
+            └─────────────────────────▶ PR7（ASR 已部署）
 ```
 
 PR3 到 PR6 必須依序進行。原因是後一個 PR 的驗證需要前一個 PR 的狀態。PR3、PR4、PR5、PR7 都會改 `docs/app/new-api.md` 的表格，所以 PR7 不論何時落地，都要先 rebase 到最新 trunk。
@@ -212,7 +212,7 @@ new-api 在沒有設定 `SQL_DSN` 時會使用 SQLite。資料庫檔是 `/data/o
   - `$S doctor` 全部 `OK`。
 - [ ] Perf：重跑 PR3 的量測，baseline 是 PR3 的結果。中位數變慢超過 150 ms 判定失敗。
 
-## PR7：ASR channel（等 ASR 部署）
+## PR7：ASR channel（已 merge，#14）
 
 - [ ] 依賴：PR2，而且 AI Server 已部署 OpenAI 相容的 `/v1/audio/transcriptions`。
 - [ ] 檔案：見上方檔案表。
@@ -229,4 +229,4 @@ new-api 在沒有設定 `SQL_DSN` 時會使用 SQLite。資料庫檔是 `/data/o
 - Traefik OAuth 後面的 new-api UI 尚未驗證。原型沒有掛 Traefik router，所以 `SESSION_COOKIE_SECURE=true`、OriginGuard 與 OAuth cookie 是否能一起運作，要到 PR1 才知道。
 - `/v1/messages` 經 OpenAI 類型的 channel 時，new-api 會先把 Anthropic 格式轉成 Chat Completions，再送給 cliproxyapi。純文字請求已驗證可行。tool use、thinking block 和 `cache_control` 經過轉換後是否保留，尚未驗證。如果 PR5 遷移 Claude Code 這類用戶端時發現問題，就為 `claude-*` 模型另建一個 Anthropic 類型的 channel，指向 cliproxyapi，讓請求以原格式送出。
 - `v1.0.0-rc.52` 是 release candidate。原型期間，管理 API 的登入方式已改成短效 access token。升級可能改變 UI 或設定鍵名。
-- PR7 依賴的 ASR 服務還不存在。目前只用 mock 上游驗證過 multipart 轉發。
+- PR7 已用真實 ASR 服務驗證。結果見 `docs/app/new-api.md` 的 `LocalASR` 一節。

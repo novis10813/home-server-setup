@@ -17,6 +17,9 @@ LAN_IP="$(env_get LAN_IP)"; LAN_IP="${LAN_IP:-192.168.0.13}"
 TS_IP="$(env_get TAILSCALE_DNS_IP)"; TS_IP="${TS_IP:-100.99.167.18}"
 TRAEFIK_PORT="$(env_get TRAEFIK_PORT)"; TRAEFIK_PORT="${TRAEFIK_PORT:-8080}"
 TRAEFIK_API="http://127.0.0.1:$TRAEFIK_PORT/api"
+ASR_URL="${VERIFY_ASR_URL:-http://192.168.0.160:8000}"
+ASR_SSH="${VERIFY_ASR_SSH:-desktop}"
+ASR_SAMPLE_URL="https://isv-data.oss-cn-hangzhou.aliyuncs.com/ics/MaaS/ASR/test_audio/BAC009S0764W0121.wav"
 RUN="${VERIFY_RUN:-}"
 
 die() { echo "ERROR: $*" >&2; exit 2; }
@@ -279,8 +282,69 @@ cmd_compose() { # compose-level read-only status
   log "compose ps"
 }
 
+cmd_asr_health() {
+  local out code mcode
+  out="$(artifact asr-health)"
+  code="$(curl -sS -m 10 -o "$out.health.json" -w '%{http_code}' "$ASR_URL/health" || true)"
+  mcode="$(curl -sS -m 10 -o "$out.models.json" -w '%{http_code}' "$ASR_URL/v1/models" || true)"
+  echo "health_http=$code models_http=$mcode evidence=$out.*"
+  jq -c '{status, device, models_loaded, corrector: .corrector.enabled, opencc}' "$out.health.json" 2>/dev/null || cat "$out.health.json"
+  jq -r '.data[]? | "\(.id)\tready=\(.ready)"' "$out.models.json" 2>/dev/null || true
+  log "asr-health health_http=$code models_http=$mcode"
+}
+
+cmd_asr_transcribe() {
+  local wav="" correct=false verbose=false arg
+  for arg in "$@"; do
+    case "$arg" in
+      --correct) correct=true ;;
+      --verbose) verbose=true ;;
+      *) wav="$arg" ;;
+    esac
+  done
+  if [ -z "$wav" ]; then
+    wav="$RUN/asr-sample.wav"
+    if [ ! -s "$wav" ]; then
+      if [ -s /tmp/asr-sample.wav ]; then
+        cp /tmp/asr-sample.wav "$wav"
+      else
+        curl -fsSL -m 60 -o "$wav" "$ASR_SAMPLE_URL"
+      fi
+    fi
+  fi
+  [ -r "$wav" ] || die "cannot read audio file: $wav"
+  local out code model="sensevoice"
+  $correct && model="sensevoice-correct"
+  out="$(artifact "asr-transcribe-corr_${correct}")"
+  local -a form=(-F "file=@$wav" -F "model=$model")
+  $verbose && form+=(-F "response_format=verbose_json")
+  code="$(curl -sS -m 180 -o "$out.response.json" -w '%{http_code} %{time_total}s' \
+    "${form[@]}" "$ASR_URL/v1/audio/transcriptions")"
+  echo "http=$code model=$model verbose=$verbose evidence=$out.response.json"
+  jq -c 'if has("raw_text") or has("duration") then {text, raw_text, model, duration} else . end' "$out.response.json" 2>/dev/null || cat "$out.response.json"
+  log "asr-transcribe model=$model verbose=$verbose http=$code"
+}
+
+cmd_asr_correct() {
+  local text="${1:?text}" out code
+  out="$(artifact asr-correct)"
+  jq -n --arg t "$text" '{text:$t}' > "$out.request.json"
+  code="$(curl -sS -m 180 -o "$out.response.json" -w '%{http_code} %{time_total}s' \
+    -H 'Content-Type: application/json' --data @"$out.request.json" "$ASR_URL/v1/correct")"
+  echo "http=$code evidence=$out.*"
+  jq -c '{source, text}' "$out.response.json" 2>/dev/null || cat "$out.response.json"
+  log "asr-correct http=$code"
+}
+
+cmd_asr_logs() {
+  local lines="${1:-30}" out
+  out="$(artifact asr-logs)"
+  ssh "$ASR_SSH" "docker logs --tail $lines funasr-api 2>&1" | grep -E '\[(asr|correct|opencc)' | tee "$out.txt" || true
+  log "asr-logs tail=$lines"
+}
+
 case "${1:-}" in
   init|doctor|route|router|routers|dns|models|chat|strata|prom|compose) c="$1"; shift; "cmd_$c" "$@" ;;
-  newapi-models|newapi-chat|newapi-messages|newapi-audio) c="${1//-/_}"; shift; "cmd_$c" "$@" ;;
-  *) echo "usage: $0 {init|doctor|route|router|routers|dns|models|chat|newapi-models|newapi-chat|newapi-messages|newapi-audio|strata|prom|compose} ..." >&2; exit 2 ;;
+  newapi-models|newapi-chat|newapi-messages|newapi-audio|asr-health|asr-transcribe|asr-correct|asr-logs) c="${1//-/_}"; shift; "cmd_$c" "$@" ;;
+  *) echo "usage: $0 {init|doctor|route|router|routers|dns|models|chat|newapi-models|newapi-chat|newapi-messages|newapi-audio|strata|prom|compose|asr-health|asr-transcribe|asr-correct|asr-logs} ..." >&2; exit 2 ;;
 esac
