@@ -3,7 +3,8 @@ name: verify
 description: >
   Read-only verification of the live home server gateway in /opt/docker: Traefik
   routes and middleware chains (OAuth / no-auth), CLIProxyAPI /v1/models and chat
-  completions (cloud models and the local model on AI Server 192.168.0.160), and
+  completions (cloud models and the local model on AI Server 192.168.0.160), the
+  new-api gateway at llm.<domain> (/v1/models, chat, streaming, /v1/messages), and
   Pi-hole / tailscale-dns internal DNS. Use after changing Traefik labels or rules,
   cliproxyapi config, Pi-hole DNS settings, or whenever asked to prove a route,
   chain, DNS answer, or LLM endpoint works. Drives the real services with curl,
@@ -19,7 +20,7 @@ description: >
 允許：
 
 - `curl` 經 Traefik 內網 HTTPS 路由（`websecure-internal` 443）、外網入口 444 的負向測試、Traefik API `127.0.0.1:${TRAEFIK_PORT}/api`。
-- `POST /v1/chat/completions` 到 cliproxy（使用者已同意，屬正常 API 使用）。
+- `POST /v1/chat/completions` 到 cliproxy，以及 `POST /v1/chat/completions`、`POST /v1/messages` 到 new-api（使用者已同意，屬正常 API 使用）。
 - `dig` 對 `127.0.0.1`、`${LAN_IP}`、`${TAILSCALE_DNS_IP}`。
 - `docker compose ... config --quiet` / `ps` / `logs`、`docker inspect`。
 - Prometheus HTTP API 的 `/api/v1/query`。
@@ -52,7 +53,7 @@ eval "$($S init)"     # 設定 VERIFY_RUN=/opt/docker/.pi/artifacts/verify/<YYYY
 $S doctor             # 全部 OK 才 exit 0
 ```
 
-檢查項目：7 個容器（socket-proxy、traefik、oauth、pihole、cli-proxy-api、tailscale-dns、prometheus）為 running 且非 unhealthy；traefik 執行中映像與 compose 定義一致；Traefik API 可達且 router / middleware errors 為 0；兩份 compose `config --quiet` 通過；Pi-hole 把 `traefik.${DOMAINNAME_1}` 解析到 `${LAN_IP}`；`*.${DOMAINNAME_1}` 憑證剩餘超過 7 天；cliproxy API key 可讀；Prometheus 能查到 `up{job="traefik"}=1`。
+檢查項目：8 個容器（socket-proxy、traefik、oauth、pihole、cli-proxy-api、new-api、tailscale-dns、prometheus）為 running 且非 unhealthy；traefik 執行中映像與 compose 定義一致；Traefik API 可達且 router / middleware errors 為 0；兩份 compose `config --quiet` 通過；Pi-hole 把 `traefik.${DOMAINNAME_1}` 解析到 `${LAN_IP}`；`*.${DOMAINNAME_1}` 憑證剩餘超過 7 天；cliproxy API key 與 `secrets/new-api-verify-token` 可讀；Prometheus 能查到 `up{job="traefik"}=1`。
 
 任何結果異常時先重跑 doctor。出現 `FAIL` 就回報該行，不要繼續驅動，也不要自行修復。
 
@@ -68,6 +69,9 @@ $S doctor             # 全部 OK 才 exit 0
 | `dns <name> [server] [type]` | dig 一次，印出 status 與答案 |
 | `models [--nokey]` | cliproxy `/v1/models`，依 `owned_by` 統計 |
 | `chat <model> [--stream]` | cliproxy chat completion，prompt 固定為 `Reply with exactly: PONG` |
+| `newapi-models [--nokey]` | new-api `https://llm.${DOMAINNAME_1}/v1/models`，依 `owned_by` 統計（無 channel 時印 `0 models`） |
+| `newapi-chat <model> [--stream]` | new-api chat completion，prompt 同 `chat`；key 來自 `secrets/new-api-verify-token` |
+| `newapi-messages <model>` | new-api Anthropic 格式 `/v1/messages`，印出 type、content、stop、error |
 | `strata` | 直接查 AI Server `192.168.0.160:11433/v1/models`，區分上游故障與 proxy 故障 |
 | `prom '<promql>'` | Prometheus instant query |
 | `compose` | 相關服務 `docker compose ps` |
@@ -97,4 +101,4 @@ unset VERIFY_RUN
 
 ## Helpers
 
-- `scripts/verify.sh`：唯一的 helper，可執行。不帶參數執行會印出用法並 exit 2。需要 `curl`、`dig`、`jq`、`openssl`、`python3`（含 PyYAML）、`docker`，以及讀取 `secrets/cli-proxy-api-config.yaml` 的權限。
+- `scripts/verify.sh`：唯一的 helper，可執行。不帶參數執行會印出用法並 exit 2。需要 `curl`、`dig`、`jq`、`openssl`、`python3`（含 PyYAML）、`docker`，以及讀取 `secrets/cli-proxy-api-config.yaml` 與 `secrets/new-api-verify-token` 的權限。可用 `VERIFY_DOCKERDIR` 覆寫專案根目錄（預設由腳本路徑推得）。

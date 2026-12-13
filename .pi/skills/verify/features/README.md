@@ -42,6 +42,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Traefik routing](./traefik-routing.md) covers host routing, internal and external entrypoints, the HTTP to HTTPS redirect, TLS, and the Tailscale path.
 - [Middleware chains](./middleware-chains.md) covers `chain-oauth` and `chain-no-auth`, secure headers, and the redirect middlewares in front of OAuth.
 - [CLIProxyAPI](./cliproxyapi.md) covers `/v1/models`, chat completions on a cloud model and on the local Strata model, streaming, and errors.
+- [new-api](./new-api.md) covers the `llm.<domain>` gateway: `/v1` token auth, models, chat completions, streaming, Anthropic `/v1/messages`, and the OAuth-protected UI.
 - [Internal DNS](./internal-dns.md) covers Pi-hole wildcard answers, upstream resolution, ad blocking, and tailscale-dns answers.
 
 ## Not yet mapped
