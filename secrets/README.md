@@ -10,6 +10,8 @@ Place the following files here (do not commit their contents):
 | `discord_webhook_url` | Alertmanager | Discord Webhook URL for sending alerts. Create in Discord channel settings → Integrations → Webhooks. |
 | `cli-proxy-api-config.yaml` | CLIProxyAPI | API proxy configuration, including client API keys. See below. |
 | `new-api.env` | new-api | `SESSION_SECRET=<random>`，用於 new-api 的 session 簽章。Generate: `echo "SESSION_SECRET=$(openssl rand -hex 32)" > secrets/new-api.env`。 |
+| `new-api-verify-token` | verify skill | new-api token 字串（`sk-...`），`verify.sh` 的 `newapi-*` 子命令用它呼叫 `https://llm.<domain>/v1`。在 new-api UI 建立名為 `verify` 的 token 後存入。`chmod 600`。 |
+| `new-api-root-password` | operator | new-api root 帳號密碼。`chmod 600`。 |
 | `restic_password` | restic-backup | Password of the encrypted restic repository on Google Drive. Generate: `openssl rand -base64 32 > secrets/restic_password`. Keep a copy outside this server: losing it makes the backups unreadable. |
 | `rclone/rclone.conf` | restic-backup | rclone config with the `gdrive` remote (OAuth client ID/secret and token). Created with `rclone config`, see `docs/infrastructure/services.md`. Keep the OAuth client ID/secret outside this server. |
 Ensure `basic_auth_credentials` and `cf_dns_api_token` exist before starting the **Infrastructure** stack.
@@ -63,4 +65,4 @@ echo "SESSION_SECRET=$(openssl rand -hex 32)" > secrets/new-api.env
 chmod 600 secrets/new-api.env
 ```
 
-new-api 的 root 密碼、用戶端 token 與 channel 的上游 key 都存在 `${DATADIR}/new-api/data/` 的 SQLite 檔內，不在這個 secret 中。
+new-api 的 root 密碼雜湊（明文副本在 `new-api-root-password`）、用戶端 token 與 channel 的上游 key 都存在 `${DATADIR}/new-api/data/` 的 SQLite 檔內，不在這個 secret 中。

@@ -3,9 +3,10 @@
 # Never starts, stops, restarts, or writes to any service. See ../SKILL.md.
 set -euo pipefail
 
-DOCKERDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+DOCKERDIR="${VERIFY_DOCKERDIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
 ENV_FILE="$DOCKERDIR/.env"
 CPA_CONFIG="$DOCKERDIR/secrets/cli-proxy-api-config.yaml"
+NEWAPI_TOKEN_FILE="$DOCKERDIR/secrets/new-api-verify-token"
 
 env_get() { # read KEY from .env without sourcing it
   { grep -E "^$1=" "$ENV_FILE" 2>/dev/null || true; } | tail -1 | cut -d= -f2- | sed -E 's/^"(.*)"$/\1/'
@@ -47,6 +48,24 @@ print(c["api-keys"][0] if sys.argv[2] == "api" else c["openai-compatibility"][0]
 PY
 }
 
+gw_host() {
+  case "$1" in
+    cliproxy) echo "cliproxy.$DOMAIN" ;;
+    newapi) echo "llm.$DOMAIN" ;;
+    *) die "unknown gateway: $1" ;;
+  esac
+}
+
+gw_key() {
+  case "$1" in
+    cliproxy) cpa_key api ;;
+    newapi)
+      [ -r "$NEWAPI_TOKEN_FILE" ] || die "cannot read $NEWAPI_TOKEN_FILE"
+      tr -d '\n' < "$NEWAPI_TOKEN_FILE" ;;
+    *) die "unknown gateway: $1" ;;
+  esac
+}
+
 prom_url() {
   local ip
   ip="$(docker inspect prometheus --format '{{(index .NetworkSettings.Networks "t3_proxy").IPAddress}}' 2>/dev/null)" || return 1
@@ -64,7 +83,7 @@ cmd_doctor() {
   ok() { echo "OK    $*"; }
   bad() { echo "FAIL  $*"; fail=1; }
 
-  for c in socket-proxy traefik oauth pihole cli-proxy-api tailscale-dns prometheus; do
+  for c in socket-proxy traefik oauth pihole cli-proxy-api new-api tailscale-dns prometheus; do
     line="$(docker inspect "$c" --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}} {{.Config.Image}}' 2>/dev/null)" \
       || { bad "container $c: missing"; continue; }
     case "$line" in running\ unhealthy*|running\ starting*) bad "container $c: $line" ;; running*) ok "container $c: $line" ;; *) bad "container $c: $line" ;; esac
@@ -98,6 +117,8 @@ cmd_doctor() {
   fi
 
   cpa_key api >/dev/null 2>&1 && ok "cliproxy api key readable" || bad "cliproxy api key unreadable ($CPA_CONFIG)"
+
+  [ -r "$NEWAPI_TOKEN_FILE" ] && ok "new-api verify token readable" || bad "new-api verify token unreadable ($NEWAPI_TOKEN_FILE)"
 
   local p
   if p="$(prom_url)" && line="$(curl -sf -m 5 "$p/api/v1/query" --data-urlencode 'query=up{job="traefik"}' | jq -r '.data.result[0].value[1]')" && [ "$line" = 1 ]; then
@@ -158,28 +179,30 @@ cmd_dns() { # dns <name> [server] [type]
   log "dns $name $type @$srv ${status:-NO_ANSWER} ${ans:-<empty>}"
 }
 
-cmd_models() { # models [--nokey]
-  local out code
-  out="$(artifact models)"
+gw_models() {
+  local gw="$1" out code url key=""; shift
+  out="$(artifact "$gw-models")"; url="https://$(gw_host "$gw")/v1/models"
   if [ "${1:-}" = "--nokey" ]; then
-    code="$(curl -sS -m 15 -o "$out.json" -w '%{http_code}' "https://cliproxy.$DOMAIN/v1/models")"
+    code="$(curl -sS -m 15 -o "$out.json" -w '%{http_code}' "$url")"
   else
-    code="$(curl -sS -m 15 -o "$out.json" -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$(cpa_key api)") "https://cliproxy.$DOMAIN/v1/models")"
+    key="$(gw_key "$gw")"
+    code="$(curl -sS -m 15 -o "$out.json" -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$key") "$url")"
   fi
   echo "http=$code evidence=$out.json"
-  jq -r 'if .data then (.data | group_by(.owned_by) | map("\(.[0].owned_by): \(length) models") | .[]) else tostring end' "$out.json"
-  log "models ${1:-withkey} http=$code"
+  jq -r 'if .data then (if .data == [] then "0 models" else (.data | group_by(.owned_by) | map("\(.[0].owned_by): \(length) models") | .[]) end) else tostring end' "$out.json"
+  log "$gw models ${1:-withkey} http=$code"
 }
 
-cmd_chat() { # chat <model> [--stream]
-  local model="${1:?model}" stream=false out code
-  [ "${2:-}" = "--stream" ] && stream=true
-  out="$(artifact "chat-$model-$stream")"
+gw_chat() {
+  local gw="$1" model="${2:?model}" stream=false out code key
+  key="$(gw_key "$gw")"
+  [ "${3:-}" = "--stream" ] && stream=true
+  out="$(artifact "$gw-chat-$model-$stream")"
   jq -n --arg m "$model" --argjson s "$stream" \
     '{model:$m, stream:$s, max_tokens:1024, messages:[{role:"user", content:"Reply with exactly: PONG"}]}' > "$out.request.json"
   code="$(curl -sS -N -m 180 -o "$out.response" -w '%{http_code} %{time_total}s' \
-    -H @<(printf 'Authorization: Bearer %s\n' "$(cpa_key api)") -H 'Content-Type: application/json' \
-    --data @"$out.request.json" "https://cliproxy.$DOMAIN/v1/chat/completions")"
+    -H @<(printf 'Authorization: Bearer %s\n' "$key") -H 'Content-Type: application/json' \
+    --data @"$out.request.json" "https://$(gw_host "$gw")/v1/chat/completions")"
   echo "http=$code evidence=$out.*"
   if $stream; then
     grep '^data: ' "$out.response" | grep -v '\[DONE\]' | sed 's/^data: //' \
@@ -188,7 +211,26 @@ cmd_chat() { # chat <model> [--stream]
   else
     jq -c '{model, content: .choices[0].message.content, finish: .choices[0].finish_reason, usage: .usage.total_tokens, error}' "$out.response"
   fi
-  log "chat $model stream=$stream http=$code"
+  log "$gw chat $model stream=$stream http=$code"
+}
+
+cmd_models() { gw_models cliproxy "$@"; }
+cmd_chat() { gw_chat cliproxy "$@"; }
+cmd_newapi_models() { gw_models newapi "$@"; }
+cmd_newapi_chat() { gw_chat newapi "$@"; }
+
+cmd_newapi_messages() { # newapi-messages <model>
+  local model="${1:?model}" out code key
+  key="$(gw_key newapi)"
+  out="$(artifact "newapi-messages-$model")"
+  jq -n --arg m "$model" \
+    '{model:$m, max_tokens:1024, messages:[{role:"user", content:"Reply with exactly: PONG"}]}' > "$out.request.json"
+  code="$(curl -sS -m 180 -o "$out.response" -w '%{http_code} %{time_total}s' \
+    -H @<(printf 'x-api-key: %s\n' "$key") -H 'anthropic-version: 2023-06-01' -H 'Content-Type: application/json' \
+    --data @"$out.request.json" "https://$(gw_host newapi)/v1/messages")"
+  echo "http=$code evidence=$out.*"
+  jq -c '{type, content: .content[0].text, stop: .stop_reason, error}' "$out.response"
+  log "newapi messages $model http=$code"
 }
 
 cmd_strata() { # direct read-only probe of the AI Server model list
@@ -212,12 +254,13 @@ cmd_compose() { # compose-level read-only status
   local out; out="$(artifact compose)"
   (cd "$DOCKERDIR" && {
     docker compose -f docker-compose-infrastructure.yml --profile all ps --format '{{.Service}}\t{{.State}}\t{{.Health}}' traefik socket-proxy oauth pihole tailscale-dns
-    docker compose -f docker-compose-app.yml ps --format '{{.Service}}\t{{.State}}\t{{.Health}}' cli-proxy-api
+    docker compose -f docker-compose-app.yml ps --format '{{.Service}}\t{{.State}}\t{{.Health}}' cli-proxy-api new-api
   }) | tee "$out.txt"
   log "compose ps"
 }
 
 case "${1:-}" in
   init|doctor|route|router|routers|dns|models|chat|strata|prom|compose) c="$1"; shift; "cmd_$c" "$@" ;;
-  *) echo "usage: $0 {init|doctor|route|router|routers|dns|models|chat|strata|prom|compose} ..." >&2; exit 2 ;;
+  newapi-models|newapi-chat|newapi-messages) c="${1//-/_}"; shift; "cmd_$c" "$@" ;;
+  *) echo "usage: $0 {init|doctor|route|router|routers|dns|models|chat|newapi-models|newapi-chat|newapi-messages|strata|prom|compose} ..." >&2; exit 2 ;;
 esac
