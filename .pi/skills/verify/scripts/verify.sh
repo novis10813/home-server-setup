@@ -48,7 +48,7 @@ print(c["api-keys"][0] if sys.argv[2] == "api" else c["openai-compatibility"][0]
 PY
 }
 
-gw_host() { # gateway -> hostname
+gw_host() {
   case "$1" in
     cliproxy) echo "cliproxy.$DOMAIN" ;;
     newapi) echo "llm.$DOMAIN" ;;
@@ -56,7 +56,7 @@ gw_host() { # gateway -> hostname
   esac
 }
 
-gw_key() { # gateway -> API key on stdout only; never log it.
+gw_key() {
   case "$1" in
     cliproxy) cpa_key api ;;
     newapi)
@@ -179,7 +179,7 @@ cmd_dns() { # dns <name> [server] [type]
   log "dns $name $type @$srv ${status:-NO_ANSWER} ${ans:-<empty>}"
 }
 
-gw_models() { # gw_models <gateway> [--nokey]
+gw_models() {
   local gw="$1" out code url key=""; shift
   out="$(artifact "$gw-models")"; url="https://$(gw_host "$gw")/v1/models"
   if [ "${1:-}" = "--nokey" ]; then
@@ -193,7 +193,7 @@ gw_models() { # gw_models <gateway> [--nokey]
   log "$gw models ${1:-withkey} http=$code"
 }
 
-gw_chat() { # gw_chat <gateway> <model> [--stream]
+gw_chat() {
   local gw="$1" model="${2:?model}" stream=false out code key
   key="$(gw_key "$gw")"
   [ "${3:-}" = "--stream" ] && stream=true
@@ -219,7 +219,7 @@ cmd_chat() { gw_chat cliproxy "$@"; }
 cmd_newapi_models() { gw_models newapi "$@"; }
 cmd_newapi_chat() { gw_chat newapi "$@"; }
 
-cmd_newapi_messages() { # newapi-messages <model>  (Anthropic /v1/messages)
+cmd_newapi_messages() { # newapi-messages <model>
   local model="${1:?model}" out code key
   key="$(gw_key newapi)"
   out="$(artifact "newapi-messages-$model")"
