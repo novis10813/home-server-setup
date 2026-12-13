@@ -70,7 +70,7 @@ Browser ────HTTPS + OAuth ────────▶ Traefik (`websecur
 |---------|------|------|------|
 | `cliproxyapi` | OpenAI（type 1） | `http://cli-proxy-api:8317` | 已建立（id 1），group `default` |
 | `strata` | OpenAI（type 1） | `http://192.168.0.160:11433` | 已建立（id 2），group `default` |
-| `asr` | — | AI Server ASR | 待 AI Server 部署 ASR 後（PR7）填寫 |
+| `LocalASR` | OpenAI（type 1） | `http://192.168.0.160:8000` | 已建立（id 3），group `default` |
 
 Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到這張表。
 
@@ -86,6 +86,15 @@ Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到�
 - 模型：`qwen4-35b-a3b`。`model_mapping` 為 `{"qwen4-35b-a3b": "qwen4-35b-a3b-ud-q4_k_xl"}`，用戶端沿用原本的模型名稱。
 - Strata 不看請求中的模型名稱，一律用目前載入的模型回答。2026-12-13 載入的是 `qwen4-35b-a3b-gsq-rco-iq3_xxs`，回應的 `model` 欄位也是這個名稱。經 cliproxyapi 呼叫時結果相同。
 - 請求不經過 cliproxyapi。
+
+### `LocalASR`
+
+- 上游是 AI Server 的 FunASR 服務，提供 OpenAI 相容的 `POST /v1/audio/transcriptions`。
+- Key：填 `none`。ASR 只綁 LAN IP，不需要認證，也不檢查 `Authorization` header。new-api 要求 key 欄位不可空白。
+- 模型：`sensevoice`（ASR 加 OpenCC `s2twp`，輸出繁體中文）與 `sensevoice-correct`（中間多一步錯字校正，每句約多 5 秒）。對外名稱與上游相同，不需要 `model_mapping`。
+- 用戶端用 new-api token 呼叫 `https://llm.${DOMAINNAME_1}/v1/audio/transcriptions`，multipart 欄位為 `file` 與 `model`。
+- 音訊格式：wav、mp3、m4a 回 200。webm 回 500 `count_token_failed`，因為 new-api 無法解析 webm 長度。瀏覽器 MediaRecorder 預設輸出 webm，這類用戶端要先轉成其他格式再上傳。iPhone 捷徑「錄製音訊」輸出 m4a，可以直接上傳。
+- 延遲：2026-12-13 以 2 秒 wav 各測 10 次，直連 ASR 中位數 0.131 秒，經 new-api 中位數 0.173 秒，多 42 ms。
 
 ## 系統設定
 

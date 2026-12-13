@@ -233,6 +233,26 @@ cmd_newapi_messages() { # newapi-messages <model>
   log "newapi messages $model http=$code"
 }
 
+cmd_newapi_audio() { # newapi-audio <model> [wav|mp3|m4a|webm]
+  local model="${1:?model}" fmt="${2:-wav}" out code key
+  key="$(gw_key newapi)"
+  out="$(artifact "newapi-audio-$model-$fmt")"
+  # 2 s 16 kHz mono 440 Hz tone, generated at run time so the repo holds no binary fixture.
+  python3 -I - "$out.wav" <<'PY'
+import math, struct, sys, wave
+w = wave.open(sys.argv[1], "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / 16000))) for i in range(32000)))
+w.close()
+PY
+  [ "$fmt" = wav ] || ffmpeg -y -loglevel error -i "$out.wav" "$out.$fmt" || die "ffmpeg cannot encode $fmt"
+  code="$(curl -sS -m 120 -o "$out.response" -w '%{http_code} %{time_total}s' \
+    -H @<(printf 'Authorization: Bearer %s\n' "$key") \
+    -F "file=@$out.$fmt" --form-string "model=$model" "https://$(gw_host newapi)/v1/audio/transcriptions")"
+  echo "http=$code evidence=$out.*"
+  jq -c '{text, error}' "$out.response" 2>/dev/null || head -c 300 "$out.response"; echo
+  log "newapi audio $model $fmt http=$code"
+}
+
 cmd_strata() { # direct read-only probe of the AI Server model list
   local out code; out="$(artifact strata-models)"
   code="$(curl -sS -m 10 -o "$out.json" -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$(cpa_key strata)") http://192.168.0.160:11433/v1/models || true)"
@@ -261,6 +281,6 @@ cmd_compose() { # compose-level read-only status
 
 case "${1:-}" in
   init|doctor|route|router|routers|dns|models|chat|strata|prom|compose) c="$1"; shift; "cmd_$c" "$@" ;;
-  newapi-models|newapi-chat|newapi-messages) c="${1//-/_}"; shift; "cmd_$c" "$@" ;;
-  *) echo "usage: $0 {init|doctor|route|router|routers|dns|models|chat|newapi-models|newapi-chat|newapi-messages|strata|prom|compose} ..." >&2; exit 2 ;;
+  newapi-models|newapi-chat|newapi-messages|newapi-audio) c="${1//-/_}"; shift; "cmd_$c" "$@" ;;
+  *) echo "usage: $0 {init|doctor|route|router|routers|dns|models|chat|newapi-models|newapi-chat|newapi-messages|newapi-audio|strata|prom|compose} ..." >&2; exit 2 ;;
 esac
