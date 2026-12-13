@@ -1,0 +1,101 @@
+# new-api
+
+[new-api](https://github.com/QuantumNous/new-api) 是這台 home server 的 LLM gateway。用戶端只連 new-api，它再轉送到各個上游。設計背景與 PR 順序見 [new-api gateway 計畫](../plans/2026-12-13-new-api-gateway.md)。
+
+## 架構
+
+```
+API Client ─HTTPS + new-api token─▶ Traefik (`websecure-internal`, /v1)
+Browser ────HTTPS + OAuth ────────▶ Traefik (`websecure-internal`, 其他路徑)
+                                     └▶ new-api (port 3000)
+                                          ├─ data: ${DATADIR}/new-api/data（SQLite：one-api.db）
+                                          ├─ logs: ${DATADIR}/new-api/logs
+                                          └─ channels ─▶ 見下方「Channel」
+```
+
+| 容器 | Host | 網路 | 直接對外埠 |
+|------|------|------|------------|
+| `new-api` | `llm.${DOMAINNAME_1}` | `t3_proxy` | 無 |
+
+資料庫使用 SQLite，沒有設定 `SQL_DSN` 與 `REDIS_CONN_STRING`，所以不需要 PostgreSQL 或 Redis。單一節點、低流量，不需要多節點元件。
+
+## 認證
+
+| Router | 規則 | Middleware | 認證 |
+|--------|------|------------|------|
+| `new-api-rtr` | ``Host(`llm.${DOMAINNAME_1}`) && PathPrefix(`/v1`)``，`priority=100` | `chain-no-auth@file` | new-api token（`Authorization: Bearer sk-...` 或 `x-api-key`） |
+| `new-api-ui-rtr` | ``Host(`llm.${DOMAINNAME_1}`)``，`priority=10` | `chain-oauth@file` | Traefik OAuth，再用 new-api root 帳號登入 |
+
+- API 路由不經 OAuth，因為 API 用戶端無法走瀏覽器登入。沒有 key 或 key 錯誤時，new-api 回 401 JSON。
+- API 路由不能加 `middlewares-buffering`，否則 SSE streaming 會失效。
+- 只開放 `/v1`。`/v1beta` 等到有用戶端需要時再加。
+- 只掛 `websecure-internal`，不開放外網。DNS 已由 Pi-hole 與 tailscale-dns 的 wildcard 涵蓋。
+- `SESSION_SECRET` 在 `secrets/new-api.env`（見 `secrets/README.md`）。`TRUSTED_PROXIES=192.168.90.254` 是 Traefik 在 `t3_proxy` 的固定 IP。
+
+## 資料掛載
+
+| 主機路徑 | 容器路徑 | 內容 |
+|----------|----------|------|
+| `${DATADIR}/new-api/data` | `/data` | SQLite 資料庫 `one-api.db`（含 `-wal`、`-shm`） |
+| `${DATADIR}/new-api/logs` | `/app/logs` | new-api 日誌 |
+
+## 初次部署
+
+1. 建立執行時資料目錄：
+
+   ```bash
+   mkdir -p "${DATADIR}/new-api/data" "${DATADIR}/new-api/logs"
+   ```
+
+2. 建立 `secrets/new-api.env`：
+
+   ```bash
+   echo "SESSION_SECRET=$(openssl rand -hex 32)" > secrets/new-api.env
+   chmod 600 secrets/new-api.env
+   ```
+
+3. 啟動服務：
+
+   ```bash
+   docker compose -f docker-compose-app.yml up -d new-api
+   ```
+
+4. 開啟 `https://llm.${DOMAINNAME_1}`，通過 Traefik OAuth 後建立 root 帳號。
+5. 在系統設定啟用自用模式（`SelfUseModeEnabled`）。啟用後，沒有設定價格的模型也可以呼叫。
+6. 在 UI 為每個用戶端各簽發一把 token。
+
+## Channel
+
+| Channel | 類型 | 上游 | 狀態 |
+|---------|------|------|------|
+| `cliproxyapi` | OpenAI | `http://cli-proxy-api:8317` | 待 PR3 填寫 |
+| `strata` | OpenAI | `http://192.168.0.160:11433` | 待 PR4 填寫 |
+| `asr` | — | AI Server ASR | 待 AI Server 部署 ASR 後（PR7）填寫 |
+
+Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到這張表。
+
+## 常用指令
+
+```bash
+# 查看狀態與日誌
+docker compose -f docker-compose-app.yml ps new-api
+docker compose -f docker-compose-app.yml logs -f new-api
+
+# 更新映像（先在 .env 調整 NEW_API_VERSION）
+docker compose -f docker-compose-app.yml pull new-api
+docker compose -f docker-compose-app.yml up -d new-api
+```
+
+## 備份
+
+`${DATADIR}/new-api/data/` 的 `one-api.db`、`one-api.db-wal`、`one-api.db-shm` 含各 channel 的上游 key（明文）、用戶端 token 與 root 密碼雜湊。請當成 secret 處理，權限與備份位置比照 `secrets/`。
+
+SQLite 使用 WAL 模式，備份請先停止容器再複製整個 `data/` 目錄：
+
+```bash
+docker compose -f docker-compose-app.yml stop new-api
+cp -a "${DATADIR}/new-api/data" <backup-dir>/new-api-data
+docker compose -f docker-compose-app.yml start new-api
+```
+
+另外備份 `secrets/new-api.env`。日誌可依保留需求選擇備份。
