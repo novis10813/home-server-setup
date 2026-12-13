@@ -94,6 +94,7 @@ Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到�
 - 模型：`sensevoice`（ASR 加 OpenCC `s2twp`，輸出繁體中文）與 `sensevoice-correct`（中間多一步錯字校正，每句約多 5 秒）。對外名稱與上游相同，不需要 `model_mapping`。
 - 用戶端用 new-api token 呼叫 `https://llm.${DOMAINNAME_1}/v1/audio/transcriptions`，multipart 欄位為 `file` 與 `model`。
 - 音訊格式：wav、mp3、m4a 回 200。webm 回 500 `count_token_failed`，因為 new-api 無法解析 webm 長度。瀏覽器 MediaRecorder 預設輸出 webm，這類用戶端要先轉成其他格式再上傳。iPhone 捷徑「錄製音訊」輸出 m4a，可以直接上傳。
+- UI 的「測試」按鈕對這個 channel 一定顯示失敗：它送的是 `/v1/chat/completions`，ASR 沒有這個端點，回 404 `{"detail":"Not Found"}`。這不影響轉寫，也不會停用 channel。檢查這個 channel 請用 `verify.sh newapi-audio sensevoice`。
 - 延遲：2026-12-13 以 2 秒 wav 各測 10 次，直連 ASR 中位數 0.131 秒，經 new-api 中位數 0.173 秒，多 42 ms。
 
 ## 系統設定
