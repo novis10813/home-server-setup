@@ -80,6 +80,7 @@
 │   │   ├── portainer.yml               # Portainer（容器管理）
 │   │   ├── couchdb.yml                 # CouchDB（Obsidian LiveSync 後端）
 │   │   ├── cliproxyapi.yml             # CLIProxyAPI
+│   │   ├── new-api.yml                 # new-api（LLM gateway，SQLite）
 │   │   ├── webdav.yml                  # WebDAV（Zotero 論文儲存）
 │   │   └── searxng.yml                 # SearXNG
 │   ├── media/

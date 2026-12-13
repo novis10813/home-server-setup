@@ -38,6 +38,7 @@ include:
   - compose/apps/portainer.yml
   - compose/apps/couchdb.yml
   - compose/apps/cliproxyapi.yml
+  - compose/apps/new-api.yml
   - compose/apps/webdav.yml
   - compose/apps/searxng.yml
   - compose/apps/miniflux.yml

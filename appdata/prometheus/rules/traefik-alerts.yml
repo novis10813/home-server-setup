@@ -47,10 +47,10 @@ groups:
       - alert: TraefikHighLatency
         expr: |
           (
-            histogram_quantile(0.95, sum by (le, service) (rate(traefik_service_request_duration_seconds_bucket{service!~"ha-svc@docker|cli-proxy-api-svc@docker|searxng-svc@docker"}[5m]))) > 2
+            histogram_quantile(0.95, sum by (le, service) (rate(traefik_service_request_duration_seconds_bucket{service!~"ha-svc@docker|cli-proxy-api-svc@docker|new-api-svc@docker|searxng-svc@docker"}[5m]))) > 2
           )
           and on (service)
-          sum by (service) (increase(traefik_service_request_duration_seconds_count{service!~"ha-svc@docker|cli-proxy-api-svc@docker|searxng-svc@docker"}[5m])) >= 20
+          sum by (service) (increase(traefik_service_request_duration_seconds_count{service!~"ha-svc@docker|cli-proxy-api-svc@docker|new-api-svc@docker|searxng-svc@docker"}[5m])) >= 20
         for: 5m
         labels:
           severity: warning
