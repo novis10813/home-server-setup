@@ -54,7 +54,7 @@ groups:
       ### 容器 Memory 告警
       - alert: ContainerHighMemory
         expr: |
-          (container_memory_working_set_bytes{name!=""}
+          (container_memory_rss{name!=""}
           / container_spec_memory_limit_bytes{name!=""} * 100 > 85)
           and container_spec_memory_limit_bytes{name!=""} > 0
         for: 10m
@@ -67,7 +67,7 @@ groups:
 
       - alert: ContainerMemoryCritical
         expr: |
-          (container_memory_working_set_bytes{name!=""}
+          (container_memory_rss{name!=""}
           / container_spec_memory_limit_bytes{name!=""} * 100 > 95)
           and container_spec_memory_limit_bytes{name!=""} > 0
         for: 5m
