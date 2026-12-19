@@ -110,12 +110,12 @@ chmod 600 /opt/docker/secrets/velocity_forwarding_secret
 - Traefik `voicechat` entrypoint 監聽 `:25565/udp`，轉發至 `minecraft-velocity:25577/udp`。
 - Velocity 端 `voicechat-proxy.properties` 維持 `port=-1`（沿用 `25577`）或 `port=25577`。
 
-## 自動備份
+## 備份
 
-已納入 `restic-backup` 的 `config` 備份任務（`compose/infrastructure/restic-backup.yml`、`appdata/restic-backup/backup.sh`），每日自動加密備份至 Google Drive：
+世界備份由伺服器端模組 [Just Enough Backups (JEB)](https://modrinth.com/mod/justenoughbackups-jeb)（`justenoughbackups-jeb`）在 Fabric 內建排程執行，確保區塊寫入一致性，不納入 `restic-backup`。
 
-- **包含**：`minecraft/26.4/{world,config,server.properties,ops.json,m2d-linked-players.json}`、`velocity/plugins/{librelogin,luckperms,minimotd-velocity,voicechat}`、`velocity/picolimbo/server.toml`、`secrets/`、`appdata/velocity/velocity.toml`。
-- **排除**：`DistantHorizons.sqlite*`（可重新生成的 LOD 快取）、`world/session.lock`、`librelogin/forbidden-passwords-remote.txt`。
+- 模組設定與備份檔位於 `${DATADIR}/minecraft/26.4/` 對應目錄（首次啟動後自動產生）。
+- `.env`、`secrets/`（含 `velocity_forwarding_secret`、`minecraft_discord_bot`）仍由 `restic-backup` 的 `config` 任務每日備份。
 
 ## 常用指令
 
@@ -135,9 +135,6 @@ docker exec minecraft mc-send-to-console "op <玩家ID>"
 
 # Velocity 控制台（Ctrl+P, Ctrl+Q 離開但不關閉）
 docker attach minecraft-velocity
-
-# 手動觸發設定與 Minecraft 備份
-docker start -a restic-backup
 ```
 
 ## 疑難排解

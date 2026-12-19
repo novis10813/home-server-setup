@@ -141,7 +141,7 @@ services:
       - ONLINE_MODE=FALSE
       - ENFORCE_SECURE_PROFILE=FALSE
       # minimotd 已移到 Velocity 端，後端不再安裝（避免兩邊維護兩份設定）
-      - MODRINTH_PROJECTS=${MINECRAFT_MODRINTH_MODS:-fabric-api,lithium,ferrite-core,krypton,c2me-fabric:alpha,scalablelux:alpha,servercore,fabricproxy-lite,simple-voice-chat:beta,distanthorizons,mc2discord,servux}
+      - MODRINTH_PROJECTS=${MINECRAFT_MODRINTH_MODS:-fabric-api,lithium,ferrite-core,krypton,c2me-fabric:alpha,scalablelux:alpha,servercore,fabricproxy-lite,simple-voice-chat:beta,distanthorizons,mc2discord,servux,justenoughbackups-jeb}
     healthcheck:
       test: ["CMD", "mc-health"]
       interval: 30s
