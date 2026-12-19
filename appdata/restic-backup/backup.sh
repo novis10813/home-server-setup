@@ -134,6 +134,9 @@ backup_config() {
     --exclude '/source/data/*/logs' \
     --exclude '/source/data/*/logs.db*' \
     --exclude '/source/data/*/MediaCover' \
+    --exclude 'DistantHorizons.sqlite*' \
+    --exclude /source/data/minecraft/world/session.lock \
+    --exclude /source/data/velocity/plugins/librelogin/forbidden-passwords-remote.txt \
     /source/docker/.env \
     /source/docker/secrets \
     /source/docker/appdata/traefik/acme/acme.json \
@@ -146,7 +149,17 @@ backup_config() {
     /source/data/sonarr \
     /source/data/radarr \
     /source/data/prowlarr \
-    /source/data/jellyseerr || return 1
+    /source/data/jellyseerr \
+    /source/data/minecraft/world \
+    /source/data/minecraft/config \
+    /source/data/minecraft/server.properties \
+    /source/data/minecraft/ops.json \
+    /source/data/minecraft/m2d-linked-players.json \
+    /source/data/velocity/plugins/librelogin \
+    /source/data/velocity/plugins/luckperms \
+    /source/data/velocity/plugins/minimotd-velocity \
+    /source/data/velocity/plugins/voicechat \
+    /source/data/velocity/picolimbo/server.toml || return 1
   restic forget --host homeserver --tag config \
     --keep-daily 14 --keep-weekly 8 --keep-monthly 12 || return 1
   if is_sunday; then

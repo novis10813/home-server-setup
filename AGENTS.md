@@ -172,7 +172,7 @@ htpasswd -nb username password > secrets/basic_auth_credentials
 - `127.0.0.1:${TRAEFIK_PORT}`：Traefik API / Dashboard（insecure，僅主機本機可存取）
 - `53`（tcp/udp）：Pi-hole LAN DNS（綁 `${LAN_IP}` 與 `127.0.0.1`）；`${TAILSCALE_DNS_IP}:53`：tailscale-dns
 - `6881`（tcp/udp）：qBittorrent torrent peer
-- `25565`（tcp）/ `25577`（udp）：Minecraft Velocity / Fabric 後端（經 Traefik 容器發布；目前已在 `traefik.yml` 註解停用）
+- `25565`（tcp/udp）：Minecraft Velocity 遊戲與 Simple Voice Chat 語音（經 Traefik 轉發至 Velocity `25577`）
 - `8010`：PAT coordinator（綁定 `${PAT_TAILSCALE_IP}`，預設 `127.0.0.1`）
 
 ## 程式碼風格指南

@@ -44,6 +44,8 @@ services:
       - ${DATADIR}/radarr:/source/data/radarr:ro
       - ${DATADIR}/prowlarr:/source/data/prowlarr:ro
       - ${DATADIR}/jellyseerr:/source/data/jellyseerr:ro
+      - ${DATADIR}/minecraft/${MINECRAFT_DATA_SUBDIR:-26.4}:/source/data/minecraft:ro
+      - ${DATADIR}/velocity:/source/data/velocity:ro
       - ${DOCKERDIR}/appdata/restic-backup/backup.sh:/backup.sh:ro
       # rclone 會回寫更新後的 token，需用目錄掛載（單檔掛載無法原子取代）
       - ${DOCKERDIR}/secrets/rclone:/config/rclone

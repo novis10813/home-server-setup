@@ -1,27 +1,32 @@
-# Minecraft Java Edition - Velocity proxy + Fabric backend
+# Minecraft Java Edition - Velocity proxy + PicoLimbo + Fabric backend
 # Images:
 #   - Proxy:   https://github.com/itzg/docker-mc-proxy
+#   - Limbo:   https://github.com/Quozul/PicoLimbo
 #   - Backend: https://github.com/itzg/docker-minecraft-server
 # 架構：
-#   玩家 (TCP 25565) -> Traefik -> Velocity (online-mode=true, modern forwarding)
-#                                     -> Fabric backend (online-mode=false, FabricProxy-Lite)
-#   語音  (UDP 25577) -> Traefik -> Velocity (voicechat plugin) -> Fabric backend
-# 後端不對外暴露：對玩家流量僅走 minecraft_internal，另保留一般 bridge 網路供啟動時下載依賴。
+#   玩家 (TCP 25565) -> Traefik -> Velocity (LibreLogin Next 混合驗證, modern forwarding)
+#                                     ├─ 未登入 -> PicoLimbo (minecraft-limbo)
+#                                     └─ 已登入 -> Fabric backend (online-mode=false, FabricProxy-Lite)
+#   語音 (UDP 25565) -> Traefik -> Velocity (voicechat plugin, 25577/udp) -> Fabric backend
+# 後端不對外暴露：對玩家流量僅走 minecraft_internal，另保留 default bridge 網路供啟動下載與 Discord 連線。
 
 services:
   ###########################################################################
-  # Velocity Proxy - 玩家正版驗證入口
+  # Velocity Proxy - 玩家混合驗證入口（LibreLogin Next）
   ###########################################################################
   minecraft-velocity:
     container_name: minecraft-velocity
-    image: itzg/mc-proxy:${VELOCITY_IMAGE_TAG:-latest}
+    image: itzg/mc-proxy:${VELOCITY_IMAGE_TAG:-java25}
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     tty: true
     stdin_open: true
     depends_on:
-      - minecraft
+      minecraft:
+        condition: service_healthy
+      minecraft-limbo:
+        condition: service_started
     networks:
       - t3_proxy
       - minecraft_internal
@@ -39,13 +44,13 @@ services:
       - MEMORY=${VELOCITY_MEMORY:-512M}
       # MOTD/icon 由 MiniMOTD-Velocity 接管；server-list ping 不再透傳到後端，
       # pause-when-empty 維持有效。
-      # MODRINTH_PROJECTS 需要 MINECRAFT_VERSION 用於相容性篩選（Velocity plugin 通常版本中立）
-      - MINECRAFT_VERSION=${MINECRAFT_VERSION:-1.21.11}
-      - MODRINTH_PROJECTS=${VELOCITY_MODRINTH_PLUGINS:-minimotd,simple-voice-chat:alpha}
+      # MODRINTH_PROJECTS 需要 MINECRAFT_VERSION 篩選（Velocity plugin 通常版本中立；MiniMOTD 2.2.5 目前最高標記到 26.3）
+      - MINECRAFT_VERSION=${VELOCITY_MODRINTH_MC_VERSION:-26.3}
+      - MODRINTH_PROJECTS=${VELOCITY_MODRINTH_PLUGINS:-minimotd,simple-voice-chat:alpha,packetevents,luckperms}
     deploy:
       resources:
         limits:
-          memory: ${VELOCITY_MEMORY_LIMIT:-768m}
+          memory: ${VELOCITY_MEMORY_LIMIT:-1024m}
           cpus: "${VELOCITY_CPU_LIMIT:-1.0}"
     labels:
       - "traefik.enable=true"
@@ -60,34 +65,95 @@ services:
       - "traefik.udp.services.minecraft-voice-svc.loadbalancer.server.port=25577"
 
   ###########################################################################
+  # PicoLimbo - 輕量未登入驗證等待區（支援 Minecraft 26.4.1）
+  ###########################################################################
+  minecraft-limbo:
+    container_name: minecraft-limbo
+    image: ghcr.io/quozul/picolimbo:${PICOLIMBO_IMAGE_TAG:-v1.16.1-mc26.4.1}
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: ["pico_limbo", "-c", "/data/server.toml", "--skip-banner"]
+    networks:
+      - minecraft_internal
+    volumes:
+      - ${DATADIR}/velocity/picolimbo:/data
+      - /etc/localtime:/etc/localtime:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.5"
+
+  ###########################################################################
   # Minecraft Fabric Backend - 離線模式，僅接受 Velocity 轉發或內部網路連線
   ###########################################################################
   minecraft:
     container_name: minecraft
-    image: itzg/minecraft-server:${MINECRAFT_IMAGE_TAG:-latest}
+    image: itzg/minecraft-server:${MINECRAFT_IMAGE_TAG:-java25}
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     tty: true
     stdin_open: true
     networks:
-      - t3_proxy
+      - default # 僅供容器啟動下載依賴與 Mc2Discord 對外連線（無 ports 映射）
       - minecraft_internal # Velocity 與後端 TCP 通道；未來 bot 容器加入此網路
     volumes:
-      - ${DATADIR}/minecraft:/data
+      - ${DATADIR}/minecraft/${MINECRAFT_DATA_SUBDIR:-26.4}:/data
       - /etc/localtime:/etc/localtime:ro
     environment:
       - TZ=${TZ}
       - EULA=TRUE
-      - VERSION=${MINECRAFT_VERSION:-1.21.11}
+      - VERSION=${MINECRAFT_VERSION:-26.4}
       - TYPE=${MINECRAFT_TYPE:-FABRIC}
-      - MEMORY=${MINECRAFT_MEMORY:-2G}
-      # 後端強制離線；正版驗證由 Velocity 處理，
+      - MEMORY=${MINECRAFT_MEMORY:-3G}
+      # 針對 Ryzen 5 2400G (4C/8T, 1 NUMA, THP=madvise) + Java 25 + 3G Heap 調校的 G1GC 參數
+      # 不啟用 USE_MEOWICE_FLAGS（會硬塞 G1HeapRegionSize=16M / UseNUMA / ReservedCodeCacheSize=400M）
+      - >-
+        JVM_XX_OPTS=${MINECRAFT_JVM_XX_OPTS:--XX:+UseG1GC
+        -XX:+UseCompactObjectHeaders
+        -XX:+UseTransparentHugePages
+        -XX:+ParallelRefProcEnabled
+        -XX:MaxGCPauseMillis=130
+        -XX:+UnlockExperimentalVMOptions
+        -XX:+DisableExplicitGC
+        -XX:+AlwaysPreTouch
+        -XX:G1NewSizePercent=28
+        -XX:G1MaxNewSizePercent=50
+        -XX:G1HeapRegionSize=8M
+        -XX:G1ReservePercent=15
+        -XX:G1HeapWastePercent=5
+        -XX:G1MixedGCCountTarget=3
+        -XX:InitiatingHeapOccupancyPercent=20
+        -XX:G1MixedGCLiveThresholdPercent=90
+        -XX:G1RSetUpdatingPauseTimePercent=5
+        -XX:SurvivorRatio=32
+        -XX:+PerfDisableSharedMem
+        -XX:MaxTenuringThreshold=1
+        -XX:+UnlockDiagnosticVMOptions
+        -XX:+UseVectorCmov
+        -XX:+UseFastUnorderedTimeStamps
+        -XX:G1SummarizeRSetStatsPeriod=0}
+      # 後端強制離線；驗證由 Velocity（LibreLogin Next）處理，
       # 未攜帶 forwarding secret 的直連會被 FabricProxy-Lite 拒絕。
       - ONLINE_MODE=FALSE
       - ENFORCE_SECURE_PROFILE=FALSE
       # minimotd 已移到 Velocity 端，後端不再安裝（避免兩邊維護兩份設定）
-      - MODRINTH_PROJECTS=${MINECRAFT_MODRINTH_MODS:-fabric-api,lithium,ferrite-core,krypton,c2me-fabric,carpet,servux,servercore,bar,fabric-language-kotlin,simple-voice-chat,polysit,polymer,scalablelux,voxy:alpha,voxy-worldgen,voxyserver:1.1.4,sodium:mc1.21.11-0.8.11-fabric,syncmatica,craterlib,sdlink,tabtps,ledger,luckperms,fabricproxy-lite}
+      - MODRINTH_PROJECTS=${MINECRAFT_MODRINTH_MODS:-fabric-api,lithium,ferrite-core,krypton,c2me-fabric:alpha,scalablelux:alpha,servercore,fabricproxy-lite,simple-voice-chat:beta,distanthorizons,mc2discord}
+    healthcheck:
+      test: ["CMD", "mc-health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          # Heap 3G + Off-heap（Metaspace / CodeCache / Netty / GC）1.5G 緩衝，避免 OOMKill
+          memory: ${MINECRAFT_MEMORY_LIMIT:-4608m}
+          cpus: "${MINECRAFT_CPU_LIMIT:-4.0}"
 networks:
   t3_proxy:
     external: true

@@ -27,7 +27,7 @@ services:
       - --entrypoints.websecure-internal.address=:443
       - --entrypoints.traefik.address=:8080
       - --entrypoints.minecraft.address=:25565
-      - --entrypoints.voicechat.address=:25577/udp
+      - --entrypoints.voicechat.address=:25565/udp
       - --entrypoints.websecure-external.http3=true
       - --entrypoints.websecure-internal.http3=true
       # HTTP -> HTTPS redirects
@@ -88,9 +88,9 @@ services:
       - "81:81"
       - "443:443"
       - "444:444"
-      # Minecraft (disabled while server is not running; uncomment to re-enable)
-      # - "25565:25565"
-      # - "25577:25577/udp"
+      # Minecraft (TCP 25565 -> Velocity, UDP 25565 -> Simple Voice Chat)
+      - "25565:25565"
+      - "25565:25565/udp"
       # Insecure API/Dashboard: host-local only (Prometheus scrapes traefik:8080 via t3_proxy)
       - "127.0.0.1:${TRAEFIK_PORT:-8080}:8080"
     volumes:
