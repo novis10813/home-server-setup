@@ -37,5 +37,10 @@ services:
       - ${DATADIR}/restic-backup/metrics:/textfile:ro
     environment:
       - TZ=${TZ:-UTC}
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
     # 不對外暴露，僅供 Prometheus 內部抓取
     # Port: 9100 (container internal)

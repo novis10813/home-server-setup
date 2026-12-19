@@ -34,5 +34,10 @@ services:
       - --store_container_labels=false  # 只保留 id / name / image 標籤
       # 此清單會覆蓋 cAdvisor 預設停用清單，預設停用的項目也必須列出。保留 cpu、memory、network、oom_event
       - --disable_metrics=advtcp,app,cpuLoad,cpu_topology,cpuset,disk,diskIO,hugetlb,memory_numa,percpu,perf_event,pressure,process,referenced_memory,resctrl,sched,tcp,udp
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
     # 不對外暴露，僅供 Prometheus 內部抓取
     # Port: 8080 (container internal)

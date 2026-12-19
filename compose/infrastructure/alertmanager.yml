@@ -41,3 +41,8 @@ services:
       - "traefik.http.routers.alertmanager-rtr.service=alertmanager-svc"
       ### Service
       - "traefik.http.services.alertmanager-svc.loadbalancer.server.port=9093"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"

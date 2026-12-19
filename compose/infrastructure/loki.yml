@@ -24,3 +24,8 @@ services:
       - ${DATADIR}/loki:/loki
     environment:
       - TZ=${TZ:-UTC}
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"

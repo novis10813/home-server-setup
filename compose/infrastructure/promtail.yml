@@ -28,3 +28,8 @@ services:
       - ${DATADIR}/promtail:/promtail-data
     environment:
       - TZ=${TZ:-UTC}
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"

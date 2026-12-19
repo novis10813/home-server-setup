@@ -12,7 +12,8 @@ services:
       - all
       - network
     depends_on:
-      - socket-proxy
+      socket-proxy:
+        condition: service_healthy
     networks:
       t3_proxy:
         ipv4_address: 192.168.90.254
@@ -112,3 +113,8 @@ services:
       - "traefik.http.routers.traefik-rtr.rule=Host(`traefik.${DOMAINNAME_1}`)"
       - "traefik.http.routers.traefik-rtr.service=api@internal"
       - "traefik.http.routers.traefik-rtr.middlewares=chain-oauth@file"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

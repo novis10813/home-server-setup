@@ -54,3 +54,8 @@ services:
       - "traefik.http.routers.grafana-rtr.service=grafana-svc"
       # Service
       - "traefik.http.services.grafana-svc.loadbalancer.server.port=3000"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

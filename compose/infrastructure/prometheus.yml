@@ -43,3 +43,8 @@ services:
       - "traefik.http.routers.prometheus-rtr.service=prometheus-svc"
       # Service
       - "traefik.http.services.prometheus-svc.loadbalancer.server.port=9090"
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"
