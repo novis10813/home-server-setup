@@ -23,13 +23,19 @@ services:
       - CRYPTO_RELAY_NATS__URL=nats://nats:4222
       - CRYPTO_RELAY_NATS__POLICY_KV_BUCKET=RECORDING_POLICIES
     depends_on:
-      - nats
+      nats:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "/app/crypto-relay", "healthcheck"]
       interval: 30s
       timeout: 5s
       start_period: 15s
       retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
 
 networks:
   t3_proxy:

@@ -29,6 +29,16 @@ services:
       - RECORDER_DB_PATH=/data/recording.db
       - RECORDER_ADMIN_HOST=0.0.0.0
       - RECORDER_ADMIN_PORT=8080
+    depends_on:
+      nats:
+        condition: service_healthy
+      questdb:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"
 
   market-data-export:
     container_name: market-data-export
@@ -49,8 +59,15 @@ services:
       - EXPORT_QUESTDB_HOST=questdb
       - EXPORT_MINIO_ENDPOINT=http://minio:9000
     depends_on:
-      - questdb
-      - minio
+      questdb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"
     profiles:
       - export        # 只在 cron 觸發時用，平時不啟動
 

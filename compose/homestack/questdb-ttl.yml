@@ -22,7 +22,13 @@ services:
       - QUESTDB_TTL_TABLES=orderbook,trades
     command: ["python", "/app/prune_questdb.py"]
     depends_on:
-      - questdb
+      questdb:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
 
 networks:
   homestack:

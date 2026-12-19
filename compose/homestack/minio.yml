@@ -42,6 +42,12 @@ services:
         limits:
           memory: ${MINIO_MEMORY_LIMIT:-1g}
           cpus: "${MINIO_CPU_LIMIT:-1.0}"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   minio-init:
     container_name: minio-init
@@ -55,7 +61,13 @@ services:
       - ${DOCKERDIR}/secrets/minio.env
       - ${DOCKERDIR}/secrets/market-data-backup.env
     depends_on:
-      - minio
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.5"
     entrypoint: ["/bin/sh", "-eu", "-c"]
     command:
       - |
