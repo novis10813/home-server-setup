@@ -38,3 +38,8 @@ services:
       ## Service
       - "traefik.http.routers.jellyseerr-rtr.service=jellyseerr-svc"
       - "traefik.http.services.jellyseerr-svc.loadbalancer.server.port=5055"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

@@ -36,3 +36,8 @@ services:
       ## Service
       - "traefik.http.routers.bazarr-rtr.service=bazarr-svc"
       - "traefik.http.services.bazarr-svc.loadbalancer.server.port=6767"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

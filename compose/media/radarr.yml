@@ -34,3 +34,8 @@ services:
       ## Service
       - "traefik.http.routers.radarr-rtr.service=radarr-svc"
       - "traefik.http.services.radarr-svc.loadbalancer.server.port=7878"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

@@ -38,3 +38,8 @@ services:
       ## Service
       - "traefik.http.routers.qbittorrent-rtr.service=qbittorrent-svc"
       - "traefik.http.services.qbittorrent-svc.loadbalancer.server.port=8080"
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"

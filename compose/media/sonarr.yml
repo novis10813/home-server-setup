@@ -34,3 +34,8 @@ services:
       ## Service
       - "traefik.http.routers.sonarr-rtr.service=sonarr-svc"
       - "traefik.http.services.sonarr-svc.loadbalancer.server.port=8989"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

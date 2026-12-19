@@ -33,3 +33,8 @@ services:
       ## Service
       - "traefik.http.routers.prowlarr-rtr.service=prowlarr-svc"
       - "traefik.http.services.prowlarr-svc.loadbalancer.server.port=9696"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

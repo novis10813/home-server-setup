@@ -38,3 +38,8 @@ services:
       ## Service
       - "traefik.http.routers.jellyfin-rtr.service=jellyfin-svc"
       - "traefik.http.services.jellyfin-svc.loadbalancer.server.port=8096"
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "3.0"
