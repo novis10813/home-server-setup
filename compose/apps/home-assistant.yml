@@ -39,6 +39,11 @@ services:
       - "traefik.http.routers.ha-rtr.middlewares=chain-no-auth@file"
       - "traefik.http.routers.ha-rtr.service=ha-svc"
       - "traefik.http.services.ha-svc.loadbalancer.server.port=8123"
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "2.0"
 
 networks:
   t3_proxy:

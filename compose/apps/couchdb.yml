@@ -38,3 +38,8 @@ services:
       ## Service
       - "traefik.http.routers.couchdb-rtr.service=couchdb-svc"
       - "traefik.http.services.couchdb-svc.loadbalancer.server.port=5984"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1.0"

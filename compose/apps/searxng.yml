@@ -30,6 +30,11 @@ services:
       - SETUID
     networks:
       t3_proxy: {}
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+          cpus: "1.0"
 
   ###########################################################################
   # SearXNG cache proxy (nginx) — Traefik routes here, not to searxng
@@ -45,6 +50,8 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    depends_on:
+      - searxng
     volumes:
       - ${DOCKERDIR}/appdata/searxng/nginx.conf:/etc/nginx/nginx.conf:ro
     cap_drop:
