@@ -1,0 +1,10 @@
+# AutoStopper - 閒置關閉 Fabric 後端，玩家連入時喚醒
+# https://github.com/Criseda/AutoStopper/blob/3.0.1/docs/configuration.md
+inactivity_timeout_seconds: 300
+
+monitored_servers:
+  - server_name: lobby
+    container_name: minecraft
+    readiness:
+      strategy: minecraft_status
+      timeout_seconds: 180

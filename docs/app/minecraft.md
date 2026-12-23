@@ -1,6 +1,6 @@
 # Minecraft Java Edition 伺服器
 
-採 **Velocity Proxy + PicoLimbo + Fabric Backend** 三容器架構（Minecraft `26.4` / Java 25）：
+採 **Velocity Proxy + PicoLimbo + Fabric Backend** 架構（另有 `autostopper-docker` 供隨需啟停後端）（Minecraft `26.4` / Java 25）：
 
 - 玩家連線（TCP `25565`）由 Traefik 轉發至 Velocity，由 [LibreLogin Next](https://modrinth.com/plugin/librelogin-next) 處理正版自動登入與離線帳號驗證。
 - 未完成登入的離線玩家會先進入輕量等待區 `minecraft-limbo`（[PicoLimbo](https://github.com/Quozul/PicoLimbo)），驗證通過後再以 Velocity Modern Forwarding 轉送至 Fabric 後端。
@@ -24,6 +24,7 @@
 |------|------|--------|----------|----------|
 | `minecraft-velocity` | 玩家入口、LibreLogin Next 混合驗證、MiniMOTD、語音代理 | TCP/UDP `25565`（經 Traefik） | `t3_proxy`、`minecraft_internal` | `1024m` / `1.0` CPU |
 | `minecraft-limbo` | 離線玩家登入等待區（PicoLimbo） | 不對外暴露 | `minecraft_internal` | `128m` / `0.5` CPU |
+| `autostopper-docker` | 只允許查詢與啟停 `minecraft` 容器的 Docker API proxy | 不對外暴露 | `autostopper_internal` | `64m` / `0.25` CPU |
 | `minecraft` | Fabric 26.4 後端、Distant Horizons、Mc2Discord、語音終端 | 不對外暴露 | `default`、`minecraft_internal` | `4608m` / `4.0` CPU |
 
 `minecraft_internal` 設為 `internal: true`，後端與 Limbo 皆不加入 `t3_proxy`。後端僅額外掛 `default` bridge 供啟動時下載 Fabric/Modrinth 模組與 Mc2Discord 連線 Discord API（無 `ports:` 映射）。
@@ -54,7 +55,7 @@
 | `VELOCITY_VERSION` | Velocity 版本 | `latest` |
 | `VELOCITY_MEMORY` | JVM Heap 大小 | `512M` |
 | `VELOCITY_MODRINTH_MC_VERSION` | Velocity Modrinth plugin 篩選版本 | `26.3` |
-| `VELOCITY_MODRINTH_PLUGINS` | Velocity 端 Modrinth plugin 清單 | `minimotd,simple-voice-chat:alpha,packetevents,luckperms` |
+| `VELOCITY_MODRINTH_PLUGINS` | Velocity 端 Modrinth plugin 清單 | `minimotd,simple-voice-chat:alpha,packetevents,luckperms,autostopper:3.0.1` |
 | `VELOCITY_MEMORY_LIMIT` | compose 記憶體上限 | `1024m` |
 | `VELOCITY_CPU_LIMIT` | compose CPU 上限 | `1.0` |
 | `PICOLIMBO_IMAGE_TAG` | `ghcr.io/quozul/picolimbo` 映像標籤 | `v1.16.1-mc26.4.1` |
@@ -81,6 +82,7 @@ chmod 600 /opt/docker/secrets/velocity_forwarding_secret
 | 設定檔 | 路徑 | 是否版控 |
 |--------|------|----------|
 | Velocity 主設定 | `appdata/velocity/velocity.toml` | ✅ |
+| AutoStopper 設定 | `appdata/velocity/autostopper.yml` | ✅ |
 | Forwarding secret | `secrets/velocity_forwarding_secret` | ❌（`chmod 600`） |
 | Discord Bot token | `secrets/minecraft_discord_bot` | ❌（`chmod 600`） |
 | LibreLogin Next 設定與資料庫 | `${DATADIR}/velocity/plugins/librelogin/{config.conf,messages.conf,user-data.db}` | ❌（`chmod 600`） |
@@ -90,6 +92,14 @@ chmod 600 /opt/docker/secrets/velocity_forwarding_secret
 | FabricProxy-Lite 設定 | `${DATADIR}/minecraft/26.4/config/FabricProxy-Lite.toml` | ❌（含 secret） |
 | Distant Horizons 設定 | `${DATADIR}/minecraft/26.4/config/DistantHorizons.toml` | ❌ |
 | Mc2Discord 設定與綁定清單 | `${DATADIR}/minecraft/26.4/config/mc2discord.toml`、`m2d-linked-players.json` | ❌ |
+
+## 閒置關服與喚醒
+
+- [AutoStopper](https://modrinth.com/plugin/autostopper) 在後端沒有玩家約 5 分鐘後停止 `minecraft` 容器，有玩家連入時再啟動（約 60 秒）。設定在 `appdata/velocity/autostopper.yml`。
+- [velocity-limbo-wait](https://github.com/novis10813/velocity-limbo-wait) 讓玩家在啟動期間停在 `limbo` 並顯示提示，避免 client 逾時。
+- `velocity-limbo-wait` 與 `LibreLoginNext` 一樣手動放置 jar：從 [Releases](https://github.com/novis10813/velocity-limbo-wait/releases) 下載到 `${DATADIR}/velocity/plugins/`，刪除舊版後重啟 `minecraft-velocity`。
+- `minecraft` 的 `restart` 為 `"no"`：後端當掉或主機重開後，要等下一位玩家連入才會啟動。關服期間 Mc2Discord bot 離線。
+- `docker compose up -d` 會把已關閉的後端重新開啟。
 
 ## 混合驗證與 Discord 綁定
 

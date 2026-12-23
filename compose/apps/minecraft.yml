@@ -23,15 +23,17 @@ services:
     tty: true
     stdin_open: true
     depends_on:
-      minecraft:
-        condition: service_healthy
+      autostopper-docker:
+        condition: service_started
       minecraft-limbo:
         condition: service_started
     networks:
       - t3_proxy
       - minecraft_internal
+      - autostopper_internal
     volumes:
       - ${DATADIR}/velocity:/server
+      - ${DOCKERDIR}/appdata/velocity/autostopper.yml:/server/plugins/autostopper/config.yml
       - ${DOCKERDIR}/appdata/velocity/velocity.toml:/server/velocity.toml
       # forwarding.secret 以 bind mount 提供：itzg/mc-proxy 的 init 會 chown，
       # 因此不能用 docker secret（RO tmpfs）。檔案需 chmod 600 + 包含 root 可讀。
@@ -46,7 +48,7 @@ services:
       # pause-when-empty 維持有效。
       # MODRINTH_PROJECTS 需要 MINECRAFT_VERSION 篩選（Velocity plugin 通常版本中立；MiniMOTD 2.2.5 目前最高標記到 26.3）
       - MINECRAFT_VERSION=${VELOCITY_MODRINTH_MC_VERSION:-26.3}
-      - MODRINTH_PROJECTS=${VELOCITY_MODRINTH_PLUGINS:-minimotd,simple-voice-chat:alpha,packetevents,luckperms}
+      - MODRINTH_PROJECTS=${VELOCITY_MODRINTH_PLUGINS:-minimotd,simple-voice-chat:alpha,packetevents,luckperms,autostopper:3.0.1}
     deploy:
       resources:
         limits:
@@ -63,6 +65,35 @@ services:
       - "traefik.udp.routers.minecraft-voice-rtr.entrypoints=voicechat"
       - "traefik.udp.routers.minecraft-voice-rtr.service=minecraft-voice-svc"
       - "traefik.udp.services.minecraft-voice-svc.loadbalancer.server.port=25577"
+
+  ###########################################################################
+  # AutoStopper 專用 Docker API proxy - 只允許查詢與啟停 minecraft 容器
+  # 服務名稱不可改：AutoStopper 以 autostopper-docker 自動探索
+  ###########################################################################
+  autostopper-docker:
+    container_name: autostopper-docker
+    image: wollomatic/socket-proxy:1.13.1@sha256:3935b709275e4ec35d6ed5a5c4a1f0d01ed31eec5e7234efc3357ecd47689002
+    user: "0:0"
+    restart: unless-stopped
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - -listenip=0.0.0.0
+      - -allowfrom=minecraft-velocity
+      - -allowGET=^(/v[0-9.]+)?/(_ping|containers/minecraft/json)$$
+      - -allowPOST=^(/v[0-9.]+)?/containers/minecraft/(start|stop)$$
+    networks:
+      - autostopper_internal
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+          cpus: "0.25"
 
   ###########################################################################
   # PicoLimbo - 輕量未登入驗證等待區（支援 Minecraft 26.4.1）
@@ -92,7 +123,9 @@ services:
   minecraft:
     container_name: minecraft
     image: itzg/minecraft-server:${MINECRAFT_IMAGE_TAG:-java25}
-    restart: unless-stopped
+    # 啟停由 Velocity 的 AutoStopper 控制
+    restart: "no"
+    stop_grace_period: 60s
     security_opt:
       - no-new-privileges:true
     tty: true
@@ -159,5 +192,9 @@ networks:
     external: true
   minecraft_internal:
     name: minecraft_internal
+    driver: bridge
+    internal: true
+  autostopper_internal:
+    name: autostopper_internal
     driver: bridge
     internal: true
