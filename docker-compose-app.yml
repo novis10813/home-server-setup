@@ -17,6 +17,8 @@ secrets:
     file: ${DOCKERDIR}/secrets/couchdb_password
   cli_proxy_api_config:
     file: ${DOCKERDIR}/secrets/cli-proxy-api-config.yaml
+  new_api_root_password:
+    file: ${DOCKERDIR}/secrets/new-api-root-password
   miniflux_db_password:
     file: ${DOCKERDIR}/secrets/miniflux_db_password
   miniflux_database_url:
@@ -39,6 +41,7 @@ include:
   - compose/apps/couchdb.yml
   - compose/apps/cliproxyapi.yml
   - compose/apps/new-api.yml
+  - compose/apps/new-api-model-sync.yml
   - compose/apps/webdav.yml
   - compose/apps/searxng.yml
   - compose/apps/miniflux.yml

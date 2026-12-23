@@ -9,3 +9,6 @@
 
 # 每日 03:30 Asia/Taipei 備份 Immich 到 Google Drive（Immich 於 02:00 產生資料庫備份）
 30 3 * * * wget --post-data="" -qO- http://socket-proxy:2375/containers/restic-backup/start
+
+# 每小時整點同步 cli-proxy-api 新模型到 new-api（保留 thinking effort 合併規則）
+0 * * * * wget --post-data="" -qO- http://socket-proxy:2375/containers/new-api-model-sync/start

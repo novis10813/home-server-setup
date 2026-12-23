@@ -1,0 +1,42 @@
+# new-api-model-sync — 每小時從 cli-proxy-api 同步新模型到 new-api channel 1
+# 由 cron 容器透過 socket-proxy 觸發（見 appdata/cron/crontab），執行完即結束
+# 建立容器（不會立即執行）：
+#   docker compose -f docker-compose-app.yml --profile sync create new-api-model-sync
+# 手動執行：docker start -a new-api-model-sync
+
+services:
+  new-api-model-sync:
+    container_name: new-api-model-sync
+    image: python:3.13-alpine
+    profiles:
+      - sync
+    restart: "no"
+    user: "${PUID:-1000}:${PGID:-1007}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - t3_proxy
+    secrets:
+      - cli_proxy_api_config
+      - new_api_root_password
+    volumes:
+      - ${DOCKERDIR}/appdata/new-api-sync/sync.py:/app/sync.py:ro
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - TZ=${TZ}
+      - CLIPROXY_URL=http://cli-proxy-api:8317
+      - NEWAPI_URL=http://new-api:3000
+      - CHANNEL_ID=1
+      - EXCLUDE_MODELS=qwen4-35b-a3b
+    command: ["python3", "/app/sync.py"]
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+
+networks:
+  t3_proxy:
+    external: true
