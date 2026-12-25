@@ -71,6 +71,7 @@ Browser ────HTTPS + OAuth ────────▶ Traefik (`websecur
 | `cliproxyapi` | OpenAI（type 1） | `http://cli-proxy-api:8317` | 已建立（id 1），group `default` |
 | `strata` | OpenAI（type 1） | `http://192.168.0.160:11433` | 已建立（id 2），group `default` |
 | `LocalASR` | OpenAI（type 1） | `http://192.168.0.160:8000` | 已建立（id 3），group `default` |
+| `idlab-vllm` | OpenAI（type 1） | `http://100.83.39.100:11432` | 已建立（id 4），group `default` |
 
 Channel 以 UI 手動建立。每個 channel 建立後，請把設定值補到這張表。
 
