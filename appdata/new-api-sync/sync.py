@@ -296,10 +296,16 @@ def main() -> int:
         print(f"[sync] channel {channel_id} updated ({len(updated_models)} models)")
         return 0
     finally:
+        # Unrevoked sessions last 30 days and count toward the per-user login limit.
+        # The logout route rejects requests whose Origin does not match the host.
         try:
-            _http_json(f"{newapi_url}/api/user/logout", method="GET", headers=auth_headers)
-        except Exception:
-            pass
+            _http_json(
+                f"{newapi_url}/api/user/auth/logout",
+                method="POST",
+                headers={**auth_headers, "Origin": newapi_url},
+            )
+        except Exception as exc:
+            print(f"[sync] new-api logout failed: {exc}", file=sys.stderr)
 
 
 if __name__ == "__main__":
