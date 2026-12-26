@@ -134,7 +134,10 @@ services:
       - default # 僅供容器啟動下載依賴與 Mc2Discord 對外連線（無 ports 映射）
       - minecraft_internal # Velocity 與後端 TCP 通道；未來 bot 容器加入此網路
     volumes:
-      - ${DATADIR}/minecraft/${MINECRAFT_DATA_SUBDIR:-26.4}:/data
+      # 運行資料（世界、DistantHorizons.sqlite、mods）放系統碟 SSD，避免跟 RAID1 HDD 搶 I/O
+      - ${MINECRAFT_SSD_DATADIR:-/home/novis/ssd-data/minecraft}/${MINECRAFT_DATA_SUBDIR:-26.4}:/data
+      # Just Enough Backups 備份檔直接寫入 RAID1 HDD
+      - ${DATADIR}/minecraft/${MINECRAFT_DATA_SUBDIR:-26.4}/backups:/data/backups
       - /etc/localtime:/etc/localtime:ro
     environment:
       - TZ=${TZ}

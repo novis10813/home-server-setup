@@ -38,7 +38,8 @@
 | `MINECRAFT_VERSION` | Minecraft 版本 | `26.4` |
 | `MINECRAFT_TYPE` | 伺服器類型 | `FABRIC` |
 | `MINECRAFT_MEMORY` | JVM Heap 大小 | `3G` |
-| `MINECRAFT_DATA_SUBDIR` | `${DATADIR}/minecraft/` 下資料子目錄 | `26.4` |
+| `MINECRAFT_SSD_DATADIR` | 系統碟 SSD 運行資料目錄（世界、DH SQLite、設定、mods） | `/home/novis/ssd-data/minecraft` |
+| `MINECRAFT_DATA_SUBDIR` | Minecraft 資料子目錄（同時對應 SSD 運行目錄與 RAID1 備份目錄） | `26.4` |
 | `MINECRAFT_IMAGE_TAG` | `itzg/minecraft-server` 映像標籤 | `java25` |
 | `MINECRAFT_MODRINTH_MODS` | Fabric 模組清單（逗號分隔；**務必包含 `fabricproxy-lite`**） | 見 `compose/apps/minecraft.yml` |
 | `MINECRAFT_JVM_XX_OPTS` | G1GC 調校參數（針對 4C/8T + Java 25 + 3G Heap） | 見 `compose/apps/minecraft.yml` |
@@ -75,7 +76,7 @@ chmod 600 /opt/docker/secrets/velocity_forwarding_secret
 
 1. **Velocity**：bind mount `${DOCKERDIR}/secrets/velocity_forwarding_secret:/server/forwarding.secret`（不可改用 Docker Secret，因 `itzg/mc-proxy` init 會執行 `chown`）。
 2. **PicoLimbo**：`${DATADIR}/velocity/picolimbo/server.toml` 內的 `[forwarding]` `method = "MODERN"` + `secret`（檔案權限設為 `600`）。
-3. **FabricProxy-Lite**：`${DATADIR}/minecraft/26.4/config/FabricProxy-Lite.toml`（`hackOnlineMode = false`、`hackEarlySend = true`、`secret`）。
+3. **FabricProxy-Lite**：`${MINECRAFT_SSD_DATADIR}/26.4/config/FabricProxy-Lite.toml`（`hackOnlineMode = false`、`hackEarlySend = true`、`secret`）。
 
 ## 設定檔位置
 
@@ -89,9 +90,9 @@ chmod 600 /opt/docker/secrets/velocity_forwarding_secret
 | PicoLimbo 設定 | `${DATADIR}/velocity/picolimbo/server.toml` | ❌（含 secret，`chmod 600`） |
 | MiniMOTD 設定 | `${DATADIR}/velocity/plugins/minimotd-velocity/main.conf` + `icons/` | ❌ |
 | Simple Voice Chat proxy 設定 | `${DATADIR}/velocity/plugins/voicechat/voicechat-proxy.properties` | ❌ |
-| FabricProxy-Lite 設定 | `${DATADIR}/minecraft/26.4/config/FabricProxy-Lite.toml` | ❌（含 secret） |
-| Distant Horizons 設定 | `${DATADIR}/minecraft/26.4/config/DistantHorizons.toml` | ❌ |
-| Mc2Discord 設定與綁定清單 | `${DATADIR}/minecraft/26.4/config/mc2discord.toml`、`m2d-linked-players.json` | ❌ |
+| FabricProxy-Lite 設定 | `${MINECRAFT_SSD_DATADIR}/26.4/config/FabricProxy-Lite.toml` | ❌（含 secret） |
+| Distant Horizons 設定 | `${MINECRAFT_SSD_DATADIR}/26.4/config/DistantHorizons.toml` | ❌ |
+| Mc2Discord 設定與綁定清單 | `${MINECRAFT_SSD_DATADIR}/26.4/config/mc2discord.toml`、`m2d-linked-players.json` | ❌ |
 
 ## 閒置關服與喚醒
 
@@ -109,10 +110,12 @@ chmod 600 /opt/docker/secrets/velocity_forwarding_secret
 
 ## Distant Horizons 調校
 
-`${DATADIR}/minecraft/26.4/config/DistantHorizons.toml` 已調降背景 LOD 生成負載，避免長時間佔滿 CPU：
+`${MINECRAFT_SSD_DATADIR}/26.4/config/DistantHorizons.toml` 已調降背景 LOD 生成與傳輸負載，避免長時間佔滿 CPU 或拖慢多人連線：
 
-- `threadRunTimeRatio = "0.5"`
-- `maxGenerationRequestDistance = 1536`
+- `numberOfThreads = 1`、`threadRunTimeRatio = "0.5"`、`threadPriority = 3`
+- `maxGenerationRequestDistance = 1024`、`maxSyncOnLoadRequestDistance = 1536`
+- `generationRequestRateLimit = 10`、`syncOnLoadRateLimit = 25`
+- `playerBandwidthLimit = 250`、`globalBandwidthLimit = 400`、`enableAdaptiveTransferSpeed = true`
 
 ## Simple Voice Chat（單埠 25565）
 
@@ -124,7 +127,8 @@ chmod 600 /opt/docker/secrets/velocity_forwarding_secret
 
 世界備份由伺服器端模組 [Just Enough Backups (JEB)](https://modrinth.com/mod/justenoughbackups-jeb)（`justenoughbackups-jeb`）在 Fabric 內建排程執行，確保區塊寫入一致性，不納入 `restic-backup`。
 
-- 模組設定與備份檔位於 `${DATADIR}/minecraft/26.4/` 對應目錄（首次啟動後自動產生）。
+- 運行世界位於系統碟 SSD（`${MINECRAFT_SSD_DATADIR}/26.4/`）；`/data/backups` 單獨 bind mount 到 RAID1（`${DATADIR}/minecraft/26.4/backups/`）。
+- 採增量備份（每 60 分鐘 `PARTIAL`、每 360 分鐘 `FULL` 基線，單執行緒、Deflate level 3），並於 `excludedPaths` 排除三個維度的 `DistantHorizons.sqlite`（LOD 可重算），避免每小時壓縮 1.5 GB 造成容器 page cache 壓力與 I/O 卡頓。
 - `.env`、`secrets/`（含 `velocity_forwarding_secret`、`minecraft_discord_bot`）仍由 `restic-backup` 的 `config` 任務每日備份。
 
 ## 常用指令
